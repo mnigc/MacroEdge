@@ -37,6 +37,48 @@
     { "node": "resid", "text": "金价贵不贵？查残差" },
     { "node": "event", "text": "信号历史上灵不灵" }
   ],
+  "scenarios": [
+    {
+      "id": "real-up",
+      "label": "实际利率飙升",
+      "desc": "加息+预期回落：持金机会成本上升，金价承压",
+      "chain": [
+        { "node": "real", "effect": "up", "note": "央行加息、通胀预期回落：实际利率（TIPS）快速上行" },
+        { "node": "price", "effect": "down", "note": "实际利率↑→持金亏→金价↓：利率定方向" }
+      ]
+    },
+    {
+      "id": "cut",
+      "label": "降息交易",
+      "desc": "实际利率下行：金价第一驱动，再查残差与回测",
+      "chain": [
+        { "node": "real", "effect": "down", "note": "降息预期升温：实际利率趋势性下行" },
+        { "node": "price", "effect": "up", "note": "持金成本下降→金价↑：利率先定方向" },
+        { "node": "resid", "via": "real", "note": "金价贵不贵？查双因子残差是否进入高估区" },
+        { "node": "event", "note": "把信号放进回测：历史上 z≤-2 的胜率与赔率" }
+      ]
+    },
+    {
+      "id": "safe",
+      "label": "避险升温",
+      "desc": "危机事件：避险买盘推动金价跳涨",
+      "chain": [
+        { "node": "safe", "effect": "up", "note": "地缘冲突或银行危机爆发，避险资金寻找去处" },
+        { "node": "price", "effect": "up", "note": "危机避险买盘→金价跳涨：避险定尖峰" }
+      ]
+    },
+    {
+      "id": "dxy-down",
+      "label": "美元走弱",
+      "desc": "美元指数回落：非美买金变便宜",
+      "chain": [
+        { "node": "dxy", "effect": "down", "note": "美元指数走弱：非美货币买黄金变便宜" },
+        { "node": "price", "effect": "up", "note": "美元↓→金价↑：美元定斜率" },
+        { "node": "corr", "via": "dxy", "note": "同源盯范式：金美 60 日滚动相关是否仍为负" }
+      ]
+    }
+  ],
+
   "watchpoints": [
     {
       "title": "看方向",

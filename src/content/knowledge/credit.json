@@ -34,6 +34,51 @@
     { "node": "equity", "text": "股市跟着遭殃" },
     { "node": "policy", "text": "直到央行出手托底" }
   ],
+  "scenarios": [
+    {
+      "id": "tighten",
+      "label": "信用收缩",
+      "desc": "垃圾债先报警：融资条件全面收紧",
+      "chain": [
+        { "node": "wedge", "effect": "up", "note": "BBB-HY 溢价走阔：市场挑最弱一档先抛" },
+        { "node": "hy", "effect": "up", "note": "垃圾债利差急升：高风险企业先被断供" },
+        { "node": "fci", "effect": "down", "note": "利差↑→银行收贷：融资条件收紧" },
+        { "node": "default", "effect": "up", "note": "融资链断→违约率上行（滞后确认）" }
+      ]
+    },
+    {
+      "id": "spike",
+      "label": "高压尖峰",
+      "desc": "BBB 冲进 90% 分位：股票的防御信号",
+      "chain": [
+        { "node": "bbb", "effect": "up", "note": "BBB 利差冲进历史 90% 分位：高压区" },
+        { "node": "spike", "note": "高压尖峰触发：2008 / 2020 / 2023 同款" },
+        { "node": "equity", "effect": "down", "note": "尖峰后半年：股票回报大概率差，防御窗口" }
+      ]
+    },
+    {
+      "id": "equity-hit",
+      "label": "股市遭殃",
+      "desc": "融资紧→盈利预期下修→股价下跌",
+      "chain": [
+        { "node": "bbb", "effect": "up", "note": "大企业融资变贵：BBB 利差走阔" },
+        { "node": "fci", "effect": "down", "note": "融资条件收紧：经济开始失血" },
+        { "node": "equity", "effect": "down", "note": "融资紧→盈利预期↓→股价↓" }
+      ]
+    },
+    {
+      "id": "pivot-loop",
+      "label": "央行转向闭环",
+      "desc": "衰退信号→逼央行放水→利差收窄",
+      "chain": [
+        { "node": "bbb", "effect": "up", "note": "信用利差持续走阔，衰退信号逼近" },
+        { "node": "recession", "note": "利差扩+增长担忧：衰退领先信号亮起" },
+        { "node": "policy", "note": "衰退压力→央行被迫转向宽松" },
+        { "node": "bbb", "effect": "down", "note": "放水→融资缓和→利差收窄——周期闭环" }
+      ]
+    }
+  ],
+
   "watchpoints": [
     {
       "title": "看融资",

@@ -7,6 +7,11 @@ import { KNOWLEDGE_TOPICS } from '../../content/knowledge/topics'
 import { NODE_TYPES } from '../../components/knowledge/graph'
 
 const ICONS: Record<string, string> = {
+  'stock-market': `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 4h16v4.5c0 1-1.2 2-2 2.5v9c0 1.5-1 3-2.5 3h-7C8 23 7 21.5 7 20v-9c-.8-.5-2-1.5-2-2.5V4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 13h12" stroke="currentColor" stroke-width="2"/></svg>`,
+  'stock-dividend': `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="13" cy="9" r="5.5" stroke="currentColor" stroke-width="2"/><path d="M10.8 6.4L13 9.3L15.2 6.4M13 9.3V12.6M11.3 10.3H14.7M11.3 11.8H14.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 17.5V22.5M10.2 19.8L13 22.5L15.8 19.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  'money-creation': `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 17c3-2 5-2 8 0s5 2 8 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 21c3-2 5-2 8 0s5 2 8 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><path d="M12 4c3 0 6 2.2 6 5 0 3-2.6 5-6 5s-6-2-6-5c0-2.8 3-5 6-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M18 7l4-2v8l-4-2" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="9.5" cy="8" r=".5" fill="currentColor" stroke="currentColor"/></svg>`,
+  'rate-hike': `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 20h4v-4h4v-4h4V7h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 4l3 3-3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  'rate-cut': `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 4h4v4h4v4h4v4h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 13l3 3-3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   inflation: `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 20L10 12L14 16L22 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 6H22V10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   deflation: `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 6L10 14L14 10L22 20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 20H22V16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   stagflation: `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="14" width="5" height="9" rx="1" stroke="currentColor" stroke-width="2"/><rect x="10.5" y="8" width="5" height="15" rx="1" stroke="currentColor" stroke-width="2"/><rect x="18" y="3" width="5" height="20" rx="1" stroke="currentColor" stroke-width="2"/></svg>`,
@@ -19,7 +24,13 @@ const ICONS: Record<string, string> = {
   'cross-asset': `<svg width="22" height="22" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="6" cy="6" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="9" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="20" r="2.5" stroke="currentColor" stroke-width="2"/><path d="M8 7l10 1M8 7l3 11M18 11l-3 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
 }
 
-const description = '宏观投资知识图谱：通胀、通缩、滞胀、利率、流动性、信用、宏观体制、黄金、衰退、跨资产联动十大主题，用可交互的关系网讲解宏观机制。'
+const description = '宏观投资知识图谱：股票涨跌逻辑、股票分红机制、货币创造、加息、降息、通胀、通缩、滞胀、利率、流动性、信用、宏观体制、黄金、衰退、跨资产联动十五大主题，用可交互的关系网和动态模拟讲解宏观与市场机制。'
+
+const topicGroups = [
+  { title: '经济与市场的基础机制', note: '先理解钱、信用、利率如何运作', slugs: ['stock-market', 'stock-dividend', 'money-creation', 'interest-rate', 'liquidity', 'credit'] },
+  { title: '政策与物价变化', note: '再看政策冲击如何传到经济里', slugs: ['rate-hike', 'rate-cut', 'inflation', 'deflation', 'stagflation'] },
+  { title: '经济环境与资产关系', note: '最后把多个机制放在一起看', slugs: ['recession', 'regime', 'gold', 'cross-asset'] },
+]
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -82,18 +93,26 @@ const relatedSearches = {
   <div class="animate-enter">
     <PageHeader
       title="知识图谱"
-      subtitle="把宏观机制画成可交互的关系网：先看图理解传导，再读文记住结论"
+      subtitle="用关系图和动态模拟理解经济机制：先抓主线，再看传导，最后点开概念细读"
     />
 
-    <div class="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {
-        KNOWLEDGE_TOPICS.map((t) => (
+    {
+      topicGroups.map((group) => (
+        <section class="mt-9 first:mt-0" aria-label={group.title}>
+          <div class="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <h2 class="text-md font-semibold text-ink">{group.title}</h2>
+            <p class="text-xs text-ink-3">{group.note}</p>
+          </div>
+          <div class="stagger grid gap-x-6 gap-y-7 sm:grid-cols-2 xl:grid-cols-4">
+            {group.slugs.map((slug) => {
+              const t = KNOWLEDGE_TOPICS.find((topic) => topic.slug === slug)!
+              return (
           <a
             href={`/knowledge/${t.slug}`}
-            class="group flex flex-col rounded-lg border border-line bg-surface p-4 transition-colors duration-1 ease-terminal hover:border-accent/60 hover:bg-surface-2"
+            class="group flex flex-col border-t border-line-strong/70 px-1 pt-4 pb-1 transition-colors duration-1 ease-terminal"
           >
             <span class="flex items-center justify-between">
-              <span class="flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface-2 text-accent transition-transform duration-2 ease-terminal group-hover:scale-105">
+              <span class="text-accent transition-transform duration-2 ease-terminal group-hover:scale-105">
                 <Fragment set:html={ICONS[t.slug] || ''} />
               </span>
               <svg
@@ -109,24 +128,27 @@ const relatedSearches = {
                 <path d="M5 12h14m-6-6 6 6-6 6" />
               </svg>
             </span>
-            <span class="mt-3 text-md font-semibold text-ink">{t.title}</span>
+            <span class="mt-3 text-md font-semibold text-ink transition-colors duration-1 ease-terminal group-hover:text-accent-hover">{t.title}</span>
             <span class="mt-1 text-xs leading-relaxed text-ink-3">{t.subtitle}</span>
-            <span class="mt-2.5 line-clamp-2 text-xs leading-relaxed text-ink-2/90">{t.intro}</span>
+            <span class="mt-2.5 line-clamp-2 text-xs leading-relaxed text-ink-2/90">{t.data.conclusion}</span>
             <span class="num mt-3 border-t border-line pt-2.5 text-2xs text-ink-3">
-              {t.counts.nodes} 个概念 · {t.counts.edges} 条关系
+              {t.counts.nodes > 0 ? `${t.counts.nodes} 个概念 · ${t.counts.edges} 条关系` : '可交互动态模拟'}
             </span>
           </a>
-        ))
-      }
-    </div>
+              )
+            })}
+          </div>
+        </section>
+      ))
+    }
 
-    <section class="stagger mt-3 rounded-lg border border-line bg-surface p-4">
+    <section class="stagger mt-10 border-t border-line pt-4">
       <h2 class="text-2xs font-bold uppercase tracking-widest text-ink-3">如何阅读图谱</h2>
       <div class="mt-2.5 grid gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <ul class="grid gap-1.5 text-xs leading-relaxed text-ink-2 sm:grid-cols-2">
           <li class="flex gap-1.5">
             <span class="mt-1 h-1 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
-            节点 = 概念，连线 = 因果或传导关系，连线上的文字说明「怎么传导」
+            节点 = 概念，连线颜色区分推动、压制与传导关联；文字说明具体机制
           </li>
           <li class="flex gap-1.5">
             <span class="mt-1 h-1 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
@@ -138,7 +160,7 @@ const relatedSearches = {
           </li>
           <li class="flex gap-1.5">
             <span class="mt-1 h-1 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
-            每张图末尾附核心结论与投研应用，先玩图再读文效率最高
+            先看主线摘要，再播放传导过程；点选节点可以继续读上下游概念
           </li>
         </ul>
         <div class="flex flex-wrap content-start gap-1.5">

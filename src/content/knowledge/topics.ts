@@ -1,4 +1,9 @@
 import type { KnowledgeTopic } from '../../components/knowledge/graph'
+import stockMarket from './stock-market.json'
+import stockDividend from './stock-dividend.json'
+import moneyCreation from './money-creation.json'
+import rateHike from './rate-hike.json'
+import rateCut from './rate-cut.json'
 import inflation from './inflation.json'
 import deflation from './deflation.json'
 import stagflation from './stagflation.json'
@@ -20,6 +25,11 @@ export interface KnowledgeTopicEntry {
 }
 
 const RAW: { slug: string; data: KnowledgeTopic }[] = [
+  { slug: 'stock-market', data: stockMarket as KnowledgeTopic },
+  { slug: 'stock-dividend', data: stockDividend as KnowledgeTopic },
+  { slug: 'money-creation', data: moneyCreation as KnowledgeTopic },
+  { slug: 'rate-hike', data: rateHike as KnowledgeTopic },
+  { slug: 'rate-cut', data: rateCut as KnowledgeTopic },
   { slug: 'inflation', data: inflation as KnowledgeTopic },
   { slug: 'deflation', data: deflation as KnowledgeTopic },
   { slug: 'stagflation', data: stagflation as KnowledgeTopic },
@@ -40,6 +50,9 @@ export const KNOWLEDGE_TOPICS: KnowledgeTopicEntry[] = RAW.map(({ slug, data }) 
   counts: { nodes: data.nodes.length, edges: data.edges.length },
   data,
 }))
+
+/** 各页底部「查看全部 N 个主题」的统一文案：按清单自动计数，新增主题不用再逐页改数字 */
+export const ALL_TOPICS_LABEL = `查看全部 ${KNOWLEDGE_TOPICS.length} 个主题`
 
 /** 主题页底部的交叉导航（排除自身） */
 export function relatedTopics(excludeSlug: string) {

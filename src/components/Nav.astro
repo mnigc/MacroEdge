@@ -1,4 +1,14 @@
 ---
+/**
+ * 全站导航（纸面编辑风壳层）。
+ *
+ * 桌面端（≥768px）：顶栏内联文字导航，四个分组悬停展开下拉（纯 CSS hover +
+ * focus-within，无 JS）；分组标题本身是链接，指向组内第一个页面。
+ * 移动端：汉堡按钮（在 Layout.astro）唤起左侧抽屉，逻辑沿用旧侧栏的焦点管理。
+ *
+ * 本组件放在 Layout.astro 的 .topbar 内部；抽屉与遮罩是 position:fixed，
+ * DOM 位置不影响表现。
+ */
 interface NavItem {
   label: string
   href: string
@@ -42,31 +52,55 @@ const navGroups: NavGroup[] = [
     items: [
       { label: '知识图谱', href: '/knowledge' },
       { label: '资金地图', href: '/money-map' },
+      { label: '方法说明', href: '/method' },
     ],
   },
 ]
 
 const currentPath = Astro.url.pathname
 
-function isActive(href: string) {
+function isItemActive(href: string) {
   if (href === '/') return currentPath === '/'
   return currentPath === href || currentPath.startsWith(href + '/')
 }
+
+function isGroupActive(group: NavGroup) {
+  return group.items.some((item) => isItemActive(item.href))
+}
 ---
 
-<aside class="sidebar" id="sidebar">
-  <div class="sidebar-brand">
-    <div class="brand-icon" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M2 20 L8 12 L12 16 L22 4" />
-        <path d="M16 4 L22 4 L22 10" />
-      </svg>
-    </div>
-    <div class="min-w-0 flex-1">
-      <div class="brand-title">MACRO EDGE</div>
-      <div class="brand-sub">宏观投资研究终端</div>
-    </div>
-    <button class="sidebar-close" id="sidebarCloseBtn" aria-label="关闭导航">
+<nav class="topnav" aria-label="主导航">
+  {
+    navGroups.map((group) => (
+      <div class="topnav-item">
+        <a
+          href={group.items[0].href}
+          class:list={['topnav-link', isGroupActive(group) && 'is-active']}
+          aria-haspopup="true"
+        >
+          {group.title}
+        </a>
+        <div class="topnav-pop">
+          {group.items.map((item) => (
+            <a
+              href={item.href}
+              class:list={[isItemActive(item.href) && 'is-active']}
+              aria-current={isItemActive(item.href) ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
+      </div>
+    ))
+  }
+</nav>
+
+{/* 移动端抽屉：桌面隐藏，由汉堡按钮唤起 */}
+<aside class="drawer" id="navDrawer" aria-label="站内导航">
+  <div class="drawer-head">
+    <div class="drawer-title">MACRO EDGE</div>
+    <button class="drawer-close" id="navDrawerClose" aria-label="关闭导航">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <line x1="18" y1="6" x2="6" y2="18" />
         <line x1="6" y1="6" x2="18" y2="18" />
@@ -74,31 +108,22 @@ function isActive(href: string) {
     </button>
   </div>
 
-  <nav class="sidebar-nav" aria-label="主导航">
+  <nav class="drawer-nav" aria-label="页面导航">
     {
       navGroups.map((group) => (
-        <div class="nav-group">
-          <div class="nav-section-label">{group.title}</div>
+        <div class="drawer-group">
+          <div class="drawer-group-label">{group.title}</div>
           {group.items.map((item) => {
-            const active = isActive(item.href)
+            const active = isItemActive(item.href)
             return (
               <a
                 href={item.href}
-                class:list={[
-                  'group relative flex items-center rounded-md px-3 py-2 text-base transition-colors duration-1 ease-terminal',
-                  active ? 'bg-accent/10 text-accent' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
-                ]}
+                class:list={['drawer-link', active && 'is-active']}
                 aria-current={active ? 'page' : undefined}
-                data-sidebar-link
+                data-nav-link
               >
-                <span
-                  class:list={[
-                    'absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-r-full bg-accent transition-transform duration-1 ease-terminal',
-                    active ? 'scale-y-100' : 'scale-y-0',
-                  ]}
-                  aria-hidden="true"
-                />
-                <span class="relative">{item.label}</span>
+                <span class="drawer-link-dot" aria-hidden="true" />
+                <span>{item.label}</span>
               </a>
             )
           })}
@@ -107,25 +132,23 @@ function isActive(href: string) {
     }
   </nav>
 
-  <div class="sidebar-foot">
-    数据源 FRED · Yahoo
-  </div>
+  <div class="drawer-foot">数据源 FRED · Yahoo · 官方统计局</div>
 </aside>
 
-<div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
+<div class="drawer-overlay" id="navDrawerOverlay" aria-hidden="true"></div>
 
 <script>
   ;(function () {
-    var sidebar = document.getElementById('sidebar')
-    var overlay = document.getElementById('sidebarOverlay')
-    var closeBtn = document.getElementById('sidebarCloseBtn')
-    if (!sidebar) return
+    var drawer = document.getElementById('navDrawer')
+    var overlay = document.getElementById('navDrawerOverlay')
+    var closeBtn = document.getElementById('navDrawerClose')
+    if (!drawer) return
 
     var lastFocused: HTMLElement | null = null
 
-    function openSidebar(trigger?: HTMLElement | null) {
+    function openDrawer(trigger?: HTMLElement | null) {
       lastFocused = trigger || null
-      sidebar!.classList.add('is-open')
+      drawer!.classList.add('is-open')
       if (overlay) {
         overlay.classList.add('is-open')
         overlay.setAttribute('aria-hidden', 'false')
@@ -134,8 +157,8 @@ function isActive(href: string) {
       closeBtn?.focus()
     }
 
-    function closeSidebar() {
-      sidebar!.classList.remove('is-open')
+    function closeDrawer() {
+      drawer!.classList.remove('is-open')
       if (overlay) {
         overlay.classList.remove('is-open')
         overlay.setAttribute('aria-hidden', 'true')
@@ -145,35 +168,35 @@ function isActive(href: string) {
       lastFocused = null
     }
 
-    // 事件委托：汉堡按钮在 Layout.astro，链接在侧栏内部
+    // 事件委托：汉堡按钮在 Layout.astro，链接在抽屉内部
     document.addEventListener('click', function (e) {
       var target = e.target as HTMLElement | null
       if (!target) return
 
-      var hamburger = target.closest('[data-sidebar-toggle]') as HTMLElement | null
+      var hamburger = target.closest('[data-nav-toggle]') as HTMLElement | null
       if (hamburger) {
-        if (sidebar!.classList.contains('is-open')) closeSidebar()
-        else openSidebar(hamburger)
+        if (drawer!.classList.contains('is-open')) closeDrawer()
+        else openDrawer(hamburger)
         return
       }
-      if (target.closest('#sidebarCloseBtn') || target.closest('#sidebarOverlay')) {
-        closeSidebar()
+      if (target.closest('#navDrawerClose') || target.closest('#navDrawerOverlay')) {
+        closeDrawer()
         return
       }
-      if (target.closest('[data-sidebar-link]')) closeSidebar()
+      if (target.closest('[data-nav-link]')) closeDrawer()
     })
 
     // Esc 关闭 + 抽屉内焦点循环
     document.addEventListener('keydown', function (e) {
-      if (!sidebar!.classList.contains('is-open')) return
+      if (!drawer!.classList.contains('is-open')) return
 
       if (e.key === 'Escape') {
-        closeSidebar()
+        closeDrawer()
         return
       }
 
       if (e.key === 'Tab') {
-        var focusables = sidebar!.querySelectorAll<HTMLElement>(
+        var focusables = drawer!.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
         )
         if (!focusables.length) return
@@ -191,13 +214,14 @@ function isActive(href: string) {
 
     // 切到桌面尺寸时收起抽屉
     window.matchMedia('(min-width: 768px)').addEventListener('change', function (e) {
-      if (e.matches) closeSidebar()
+      if (e.matches) closeDrawer()
     })
   })()
 </script>
 
 <style>
-  .sidebar {
+  /* ---------- 移动端抽屉 ---------- */
+  .drawer {
     position: fixed;
     top: 0;
     left: 0;
@@ -207,30 +231,22 @@ function isActive(href: string) {
     z-index: var(--z-sidebar);
     display: flex;
     flex-direction: column;
-    background-color: rgb(var(--c-bg));
+    background-color: rgb(var(--c-surface-elev));
     border-right: 1px solid rgb(var(--c-border));
     transform: translateX(-100%);
     transition: transform var(--dur-3) var(--ease);
     padding-left: env(safe-area-inset-left);
   }
 
-  /* 桌面端常驻，不做位移 */
-  @media (min-width: 768px) {
-    .sidebar {
-      width: var(--sidebar-width);
-      transform: none;
-      transition: none;
-    }
-  }
-
-  .sidebar.is-open {
+  .drawer.is-open {
     transform: translateX(0);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow: 12px 0 40px rgb(32 29 24 / 0.18);
   }
 
-  .sidebar-brand {
+  .drawer-head {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
     height: var(--topbar-height);
     flex-shrink: 0;
@@ -238,33 +254,14 @@ function isActive(href: string) {
     border-bottom: 1px solid rgb(var(--c-border));
   }
 
-  .brand-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    flex-shrink: 0;
-    border-radius: 5px;
-    background-color: rgb(var(--c-accent));
-    color: #fff;
-  }
-
-  .brand-title {
+  .drawer-title {
     font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.14em;
     color: rgb(var(--c-text));
   }
 
-  .brand-sub {
-    font-size: 10px;
-    color: rgb(var(--c-text-3));
-    letter-spacing: 0.04em;
-    margin-top: 1px;
-  }
-
-  .sidebar-close {
+  .drawer-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -281,52 +278,70 @@ function isActive(href: string) {
       color var(--dur-1) var(--ease);
   }
 
-  .sidebar-close:hover {
+  .drawer-close:hover {
     background-color: rgb(var(--c-surface-2));
     color: rgb(var(--c-text));
   }
 
-  @media (min-width: 768px) {
-    .sidebar-close {
-      display: none;
-    }
-  }
-
-  .sidebar-nav {
+  .drawer-nav {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    padding: 10px 8px;
   }
 
-  .nav-group {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  .drawer-group + .drawer-group {
+    margin-top: 10px;
   }
 
-  .nav-group + .nav-group {
-    margin-top: 8px;
-  }
-
-  .nav-section-label {
-    padding: 10px 12px 4px;
-    font-family: var(--font-mono);
+  .drawer-group-label {
+    padding: 8px 12px 4px;
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.14em;
-    text-transform: uppercase;
     color: rgb(var(--c-text-3));
   }
 
-  .sidebar-foot {
+  .drawer-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px 9px 16px;
+    border-radius: 5px;
+    font-size: 13px;
+    color: rgb(var(--c-text-2));
+    transition:
+      background-color var(--dur-1) var(--ease),
+      color var(--dur-1) var(--ease);
+  }
+
+  .drawer-link:hover {
+    background-color: rgb(var(--c-surface-2));
+    color: rgb(var(--c-text));
+  }
+
+  .drawer-link.is-active {
+    color: rgb(var(--c-accent-hover));
+  }
+
+  .drawer-link-dot {
+    position: absolute;
+    left: 6px;
+    width: 3px;
+    height: 3px;
+    border-radius: 999px;
+    background-color: rgb(var(--c-border-strong));
+  }
+
+  .drawer-link.is-active .drawer-link-dot {
+    background-color: rgb(var(--c-accent));
+  }
+
+  .drawer-foot {
     flex-shrink: 0;
-    padding: 8px 14px;
+    padding: 10px 14px;
     border-top: 1px solid rgb(var(--c-border));
-    font-family: var(--font-mono);
     font-size: 10px;
     letter-spacing: 0.02em;
     color: rgb(var(--c-text-3));
@@ -335,11 +350,11 @@ function isActive(href: string) {
     text-overflow: ellipsis;
   }
 
-  .sidebar-overlay {
+  .drawer-overlay {
     position: fixed;
     inset: 0;
     z-index: var(--z-overlay);
-    background-color: rgba(0, 0, 0, 0.55);
+    background-color: rgb(32 29 24 / 0.4);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -348,14 +363,15 @@ function isActive(href: string) {
       visibility var(--dur-2) var(--ease);
   }
 
-  .sidebar-overlay.is-open {
+  .drawer-overlay.is-open {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
   }
 
   @media (min-width: 768px) {
-    .sidebar-overlay {
+    .drawer,
+    .drawer-overlay {
       display: none;
     }
   }

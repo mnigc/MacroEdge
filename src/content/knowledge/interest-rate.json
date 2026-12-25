@@ -34,6 +34,50 @@
     { "node": "transmit", "text": "层层传到借钱成本" },
     { "node": "equityR", "text": "股市杀估值、金价看成本" }
   ],
+  "scenarios": [
+    {
+      "id": "hike",
+      "label": "加息周期",
+      "desc": "政策路径抬升：实际利率顶起，黄金承压",
+      "chain": [
+        { "node": "fedr", "effect": "up", "note": "点阵图上移：政策利率路径抬升" },
+        { "node": "real", "effect": "up", "note": "短端真实成本被顶起：实际利率上行" },
+        { "node": "goldr", "effect": "down", "note": "实际利率↑→持金亏→金价↓" }
+      ]
+    },
+    {
+      "id": "invert-window",
+      "label": "衰退时窗",
+      "desc": "快速加息→曲线倒挂：12-18 个月警报",
+      "chain": [
+        { "node": "fedr", "effect": "up", "note": "央行快速加息，短端一路飙升" },
+        { "node": "real", "effect": "up", "note": "真实资金成本快速上行" },
+        { "node": "curve", "note": "短端追平长端：曲线平坦化" },
+        { "node": "invert", "effect": "down", "note": "10Y-2Y 倒挂：衰退时窗开启（12-18 个月）" }
+      ]
+    },
+    {
+      "id": "bond-pain",
+      "label": "债价承压",
+      "desc": "政策沿曲线传导：存量债价下跌",
+      "chain": [
+        { "node": "fedr", "effect": "up", "note": "政策利率上调" },
+        { "node": "transmit", "note": "政策意图沿曲线向长端传导（时滞 2-4 个季度）" },
+        { "node": "bondr", "effect": "down", "note": "收益率↑→存量债价↓：久期越长越疼" }
+      ]
+    },
+    {
+      "id": "cut",
+      "label": "降息交易",
+      "desc": "路径转向：实际利率下行，黄金起跳",
+      "chain": [
+        { "node": "fedr", "effect": "down", "note": "降息路径定价：政策转向宽松" },
+        { "node": "real", "effect": "down", "note": "实际利率趋势性下行" },
+        { "node": "goldr", "effect": "up", "note": "持金机会成本下降→金价↑" }
+      ]
+    }
+  ],
+
   "watchpoints": [
     {
       "title": "看黄金",

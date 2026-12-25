@@ -38,6 +38,49 @@
     { "node": "diversify", "text": "分散化偏偏这时失灵" },
     { "node": "flight", "text": "2008 / 2020 都重演过" }
   ],
+  "scenarios": [
+    {
+      "id": "risk-on",
+      "label": "Risk-On",
+      "desc": "VIX 低位：逐利资金进场，股商齐涨",
+      "chain": [
+        { "node": "vix", "effect": "down", "note": "VIX 回落至低位：恐慌溢价消失" },
+        { "node": "riskon", "effect": "up", "note": "风险偏好开启：逐利资金进场" },
+        { "node": "equity", "effect": "up", "note": "逐利资金买入→股票领涨（商品同步走强）" }
+      ]
+    },
+    {
+      "id": "risk-off",
+      "label": "Risk-Off 恐慌",
+      "desc": "VIX 飙升：夺路而逃，国债成避风港",
+      "chain": [
+        { "node": "vix", "effect": "up", "note": "黑天鹅爆发：VIX 飙升" },
+        { "node": "riskoff", "effect": "down", "note": "风险偏好关闭：夺路而逃模式" },
+        { "node": "bond", "effect": "up", "note": "避险买债→收益率↓：国债成避风港" }
+      ]
+    },
+    {
+      "id": "dollar-squeeze",
+      "label": "美元荒",
+      "desc": "全球抢美元融资：风险资产承压",
+      "chain": [
+        { "node": "riskoff", "effect": "down", "note": "恐慌模式：全球抢美元融资" },
+        { "node": "dxy", "effect": "up", "note": "美元指数飙升：流动性荒" },
+        { "node": "equity", "effect": "down", "note": "美元↑→美元债承压→权益↓（新兴市场最疼）" }
+      ]
+    },
+    {
+      "id": "corr-collapse",
+      "label": "分散化失灵",
+      "desc": "相关性坍塌：分散投资最需要时失效",
+      "chain": [
+        { "node": "riskoff", "effect": "down", "note": "危机冲击来临" },
+        { "node": "corr", "note": "齐涨齐跌→相关性向 1 坍塌" },
+        { "node": "diversify", "effect": "down", "note": "股债同跌：分散化在最需要时失效" }
+      ]
+    }
+  ],
+
   "watchpoints": [
     {
       "title": "看开关",

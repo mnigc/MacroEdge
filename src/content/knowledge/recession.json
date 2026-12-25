@@ -38,6 +38,51 @@
     { "node": "recession", "text": "衰退兑现" },
     { "node": "treasury", "text": "国债黄金为王" }
   ],
+  "scenarios": [
+    {
+      "id": "invert-open",
+      "label": "倒挂拉开序幕",
+      "desc": "紧缩顶起短端：时窗灯先亮",
+      "chain": [
+        { "node": "realrate", "effect": "up", "note": "紧缩加码：实际利率转正并持续走高" },
+        { "node": "invert", "note": "短端被顶过长端：曲线倒挂，时窗灯亮" },
+        { "node": "yieldlow", "effect": "down", "note": "衰退押注→长端收益率抢先下行" }
+      ]
+    },
+    {
+      "id": "lamps",
+      "label": "报警灯齐亮",
+      "desc": "多链共振：从预警走向确认",
+      "chain": [
+        { "node": "invert", "note": "倒挂已持续一年：时窗灯常亮" },
+        { "node": "resonance", "note": "倒挂+利差扩+萨姆触发：多灯共振" },
+        { "node": "recession", "effect": "down", "note": "多灯齐亮→衰退兑现" },
+        { "node": "fed", "note": "衰退→央行被迫转向：政策底出现" },
+        { "node": "treasury", "effect": "up", "note": "降息+避险→长债大涨：王冠资产登场" }
+      ]
+    },
+    {
+      "id": "trade",
+      "label": "衰退交易",
+      "desc": "利差扩+利率下：经典防御剧本",
+      "chain": [
+        { "node": "credit", "effect": "up", "note": "信用利差走阔：借钱市场先报警" },
+        { "node": "resonance", "note": "「利差扩+利率下」组合成立：共振计数上升" },
+        { "node": "recession", "effect": "down", "note": "多灯齐亮→衰退兑现" },
+        { "node": "equity", "effect": "down", "note": "盈利下滑→股价↓：先杀估值后杀盈利" }
+      ]
+    },
+    {
+      "id": "gold-play",
+      "label": "黄金的双驱动",
+      "desc": "降息预期+避险：节奏型资产起跳",
+      "chain": [
+        { "node": "recession", "effect": "down", "note": "衰退兑现：降息预期升温" },
+        { "node": "goldrec", "effect": "up", "note": "实际利率↓+避险→金价↑（节奏型）" }
+      ]
+    }
+  ],
+
   "watchpoints": [
     {
       "title": "看时序",

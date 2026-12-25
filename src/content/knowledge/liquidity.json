@@ -18,7 +18,7 @@
   "edges": [
     { "source": "policy", "target": "fedbs", "label": "QE 扩表 / QT 缩表", "kind": "link" },
     { "source": "fedbs", "target": "reserves", "label": "扩表→银行准备金↑", "kind": "push" },
-    { "source": "rrp", "target": "netliq", "label": "逆回购↑→钱滞留央行→水位↓", "kind": "drag" },
+    { "source": "rrp", "target": "netliq", "label": "逆回购↑→钱滞留央行→水位↓", "kind": "drag", "lx": 78 },
     { "source": "tga", "target": "netliq", "label": "发债抽水→财政账户↑→水位↓", "kind": "drag" },
     { "source": "fedbs", "target": "netliq", "label": "扩表→总水量↑", "kind": "push" },
     { "source": "reserves", "target": "sofr", "label": "准备金变薄→SOFR 敏感飙动", "kind": "link" },
@@ -36,6 +36,53 @@
     { "node": "equity", "text": "水多资产涨、水少跌" },
     { "node": "em", "text": "美元的水还流向全世界" }
   ],
+  "scenarios": [
+    {
+      "id": "qe",
+      "label": "QE 放水",
+      "desc": "扩表→净流动性上升→估值扩张",
+      "chain": [
+        { "node": "policy", "note": "央行宣布 QE：价格工具换成水量工具" },
+        { "node": "fedbs", "effect": "up", "note": "买入国债 MBS→资产负债表膨胀" },
+        { "node": "netliq", "effect": "up", "note": "总资产−RRP−TGA→净流动性上升" },
+        { "node": "equity", "effect": "up", "note": "水位↑→溢出资金推涨风险资产估值" }
+      ]
+    },
+    {
+      "id": "qt-drain",
+      "label": "QT+发债抽水",
+      "desc": "缩表叠加财政发债：双重抽水，信用收紧",
+      "chain": [
+        { "node": "policy", "note": "央行 QT 叠加财政部集中发债：双管抽水" },
+        { "node": "fedbs", "effect": "down", "note": "到期不续投→缩表回收准备金" },
+        { "node": "netliq", "effect": "down", "note": "水量收缩+TGA 抽水→净流动性下行" },
+        { "node": "credit", "effect": "down", "note": "水少→利差走阔→信用收缩" }
+      ]
+    },
+    {
+      "id": "repo-crisis",
+      "label": "回购危机警报",
+      "desc": "RRP 耗尽后准备金变薄：SOFR 抽紧",
+      "chain": [
+        { "node": "fedbs", "effect": "down", "note": "持续缩表：体系弹药不断消耗" },
+        { "node": "reserves", "effect": "down", "note": "银行准备金逼近最低充裕水平" },
+        { "node": "sofr", "effect": "up", "note": "准备金变薄→SOFR 敏感飙动：回购市场抽紧" },
+        { "node": "credit", "effect": "down", "note": "融资利率飙→信用收缩，风险资产承压" }
+      ]
+    },
+    {
+      "id": "spill",
+      "label": "美元外溢",
+      "desc": "美联储领先宽松：美元走弱，新兴市场受益",
+      "chain": [
+        { "node": "policy", "note": "美联储率先转向宽松" },
+        { "node": "fedbs", "effect": "up", "note": "扩表力度领先其他主要央行" },
+        { "node": "cbcompare", "note": "放水力度对比→美元相对走弱" },
+        { "node": "em", "effect": "up", "note": "美元泛滥→外溢→新兴市场股债汇齐涨" }
+      ]
+    }
+  ],
+
   "watchpoints": [
     {
       "title": "看水量",

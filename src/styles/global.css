@@ -59,7 +59,6 @@
   --radius-lg: 6px;
   --radius-xl: 8px;
 
-  --spacing-sidebar: var(--sidebar-width);
   --spacing-topbar: var(--topbar-height);
 
   /* v3 的 maxWidth.content 对应 v4 的 --container-* 命名空间（不要再写成
@@ -109,6 +108,9 @@
   body {
     min-height: 100vh;
     background-color: rgb(var(--c-bg));
+    /* 纸面质感：细噪点颗粒 + 稀疏的彩色纸屑（品牌色板取色），420px 瓦片避免循环感。
+       静态贴图、无 blend、无动画——图表密集页的滚动与 canvas 开销不受影响。 */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23g)'/%3E%3Cg%3E%3Ccircle cx='38' cy='64' r='1.3' fill='%23c63c18' opacity='.09'/%3E%3Ccircle cx='121' cy='23' r='1' fill='%232f5fa8' opacity='.08'/%3E%3Ccircle cx='224' cy='87' r='1.6' fill='%23d8920a' opacity='.07'/%3E%3Ccircle cx='330' cy='40' r='1.1' fill='%23467e88' opacity='.09'/%3E%3Ccircle cx='394' cy='112' r='1' fill='%236d5aa8' opacity='.08'/%3E%3Ccircle cx='57' cy='171' r='1.2' fill='%232f5fa8' opacity='.07'/%3E%3Ccircle cx='156' cy='143' r='1.5' fill='%23c63c18' opacity='.06'/%3E%3Ccircle cx='261' cy='196' r='1' fill='%237a8a3a' opacity='.09'/%3E%3Ccircle cx='356' cy='172' r='1.4' fill='%23d8920a' opacity='.08'/%3E%3Ccircle cx='86' cy='267' r='1.2' fill='%236d5aa8' opacity='.07'/%3E%3Ccircle cx='189' cy='292' r='1' fill='%23c63c18' opacity='.08'/%3E%3Ccircle cx='302' cy='253' r='1.5' fill='%232f5fa8' opacity='.06'/%3E%3Ccircle cx='398' cy='304' r='1.2' fill='%23d8920a' opacity='.09'/%3E%3Ccircle cx='41' cy='356' r='1.4' fill='%23467e88' opacity='.07'/%3E%3Ccircle cx='143' cy='384' r='1' fill='%23d8920a' opacity='.08'/%3E%3Ccircle cx='247' cy='361' r='1.3' fill='%236d5aa8' opacity='.07'/%3E%3Ccircle cx='349' cy='394' r='1' fill='%23c63c18' opacity='.09'/%3E%3C/g%3E%3C/svg%3E");
     color: rgb(var(--c-text));
     font-size: 13px;
     line-height: 20px;
@@ -116,7 +118,7 @@
   }
 
   a {
-    color: rgb(var(--c-info));
+    color: rgb(var(--c-text));
     text-decoration: none;
     transition: color var(--dur-1) var(--ease);
   }
@@ -163,18 +165,6 @@
 
   :focus:not(:focus-visible) {
     outline: none;
-  }
-
-  /* --- 主题切换过渡：只在切换瞬间挂上，避免常驻性能开销 ------------------- */
-  html.theme-transitioning,
-  html.theme-transitioning *,
-  html.theme-transitioning *::before,
-  html.theme-transitioning *::after {
-    transition:
-      background-color var(--dur-3) var(--ease),
-      border-color var(--dur-3) var(--ease),
-      color var(--dur-3) var(--ease),
-      fill var(--dur-3) var(--ease) !important;
   }
 
   /* --- 动效降级 ------------------------------------------------------------ */
@@ -269,19 +259,12 @@
     }
   }
 
-  /* ---------- 应用外壳：侧栏占位 + 顶栏 + 内容居中 ----------
+  /* ---------- 应用外壳：顶部文字导航 + 内容居中（纸面编辑风） ----------
      用 margin-inline:auto 居中，不依赖 100vw，因此不会因滚动条宽度横向抖动。 */
   .shell {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-  }
-
-  /* 桌面端为固定侧栏让出宽度；移动端侧栏是抽屉，不占位 */
-  @media (min-width: 768px) {
-    .shell {
-      padding-left: var(--sidebar-width);
-    }
   }
 
   .topbar {
@@ -304,24 +287,34 @@
 
   @media (min-width: 1024px) {
     .topbar {
-      padding-left: 20px;
-      padding-right: 20px;
+      padding-left: 28px;
+      padding-right: 28px;
       gap: 16px;
     }
   }
 
   .topbar-brand {
-    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.14em;
     color: rgb(var(--c-text));
+    white-space: nowrap;
   }
 
-  /* 桌面端侧栏已有品牌，顶栏不再重复 */
-  @media (min-width: 768px) {
-    .topbar-brand {
-      display: none;
-    }
+  /* 品牌字前的小太阳：纸面主题的品牌符号（与数据叙事里的「可以拖动的太阳」同源） */
+  .topbar-brand::before {
+    content: '';
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background:
+      radial-gradient(circle at 50% 62%, rgb(var(--c-accent)) 0 62%, transparent 63%),
+      rgb(var(--c-accent));
+    clip-path: polygon(-18% -18%, 118% -18%, 118% 50%, -18% 50%);
   }
 
   .topbar-actions {
@@ -329,6 +322,120 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* ---------- 桌面端顶部文字导航：分组 + 悬停下拉 ---------- */
+  .topnav {
+    display: none;
+  }
+
+  @media (min-width: 768px) {
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: 12px;
+      min-width: 0;
+    }
+  }
+
+  .topnav-item {
+    position: relative;
+    display: flex;
+  }
+
+  .topnav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    color: rgb(var(--c-text-2));
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      color var(--dur-1) var(--ease),
+      background-color var(--dur-1) var(--ease);
+  }
+
+  .topnav-link:hover {
+    color: rgb(var(--c-text));
+    background-color: rgb(var(--c-surface-2));
+  }
+
+  /* 活跃组：timehrz 式的短红线，压在文字下缘 */
+  .topnav-link.is-active {
+    color: rgb(var(--c-text));
+  }
+
+  .topnav-link.is-active::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 1px;
+    height: 2px;
+    border-radius: 2px;
+    background-color: rgb(var(--c-accent));
+  }
+
+  /* 下拉面板：hover / 键盘 focus-within 双通道展开 */
+  .topnav-pop {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    min-width: 208px;
+    padding: 6px;
+    background-color: rgb(var(--c-surface-elev));
+    border: 1px solid rgb(var(--c-border));
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgb(32 29 24 / 0.1);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition:
+      opacity var(--dur-2) var(--ease),
+      transform var(--dur-2) var(--ease),
+      visibility var(--dur-2) var(--ease);
+    z-index: var(--z-tooltip);
+  }
+
+  /* 悬停桥：链接与面板之间的 8px 空隙不断路 */
+  .topnav-pop::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 0;
+    right: 0;
+    height: 8px;
+  }
+
+  .topnav-item:hover > .topnav-pop,
+  .topnav-item:focus-within > .topnav-pop {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .topnav-pop a {
+    display: flex;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    color: rgb(var(--c-text-2));
+    white-space: nowrap;
+  }
+
+  .topnav-pop a:hover {
+    color: rgb(var(--c-text));
+    background-color: rgb(var(--c-surface-2));
+  }
+
+  .topnav-pop a.is-active {
+    color: rgb(var(--c-accent-hover));
   }
 
   /* 汉堡按钮仅移动端出现 */
@@ -558,4 +665,679 @@
   stroke: rgb(var(--c-surface-2));
   stroke-width: 2;
   transition: fill var(--dur-1) var(--ease);
+}
+
+/* =============================================================================
+ * 知识图谱动态推演舞台（.kn-stage，锁定深色演播厅，不随站内主题切换）
+ * 选择器带 .kn-stage 前缀提权，稳赢上方通用的主题化 react-flow 覆盖。
+ * ============================================================================= */
+.kn-stage .react-flow {
+  background: transparent;
+}
+
+.kn-stage .react-flow .react-flow__controls {
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(11, 16, 26, 0.85);
+  box-shadow: none;
+}
+
+.kn-stage .react-flow .react-flow__controls-button {
+  background: transparent;
+  color: #b9c5d6;
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.kn-stage .react-flow .react-flow__controls-button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8eef7;
+}
+
+.kn-stage .react-flow .react-flow__minimap {
+  background: rgba(11, 16, 26, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: none;
+}
+
+.kn-stage .react-flow .react-flow__minimap-mask {
+  fill: rgba(6, 9, 17, 0.72);
+}
+
+.kn-stage .react-flow .react-flow__handle {
+  background: rgba(15, 21, 33, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+/* 演示模式：宿主钉满视口（z 高于 topbar/sidebar 200 与 overlay 150）。
+ * 全屏 API 失败时也能铺满屏幕；舞台比视口高时在宿主内滚动 */
+.kn-present-host {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  overflow-y: auto;
+}
+
+/* 关键：animate-enter 的 fill-mode 若为 both，动画结束后 transform 仍然生效，
+ * 会把后代 position:fixed 的包含块锚到内容区（演示模式全屏失效的根因）。
+ * backwards 只在动画开始前应用首帧，结束后回归自然样式（与末帧一致），视觉无差别。 */
+.animate-enter {
+  animation-fill-mode: backwards;
+}
+
+/* ---------- 推演动画 ---------- */
+
+/* 流动光带：虚线沿 smoothstep 路径正向漂移（pathLength=130 归一化周期） */
+@keyframes kn-flow {
+  from {
+    stroke-dashoffset: 130;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.kn-stage .kn-flow-dash {
+  animation: kn-flow 9s linear infinite;
+}
+
+/* 流动粒子：offset-path 沿边的折线路径跑（EdgeLabelRenderer 与 SVG 共享流坐标） */
+@keyframes kn-dot-run {
+  from {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+.kn-stage .kn-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: kn-dot-run 2.4s linear infinite;
+}
+
+/* 激活节点的辉光脉冲环（--kn-glow 由节点内联样式按涨跌色注入） */
+@keyframes kn-pulse {
+  0% {
+    box-shadow:
+      0 0 22px var(--kn-glow, rgba(95, 165, 255, 0.4)),
+      0 0 0 0 var(--kn-glow, rgba(95, 165, 255, 0.4));
+  }
+  100% {
+    box-shadow:
+      0 0 22px var(--kn-glow, rgba(95, 165, 255, 0.4)),
+      0 0 0 16px transparent;
+  }
+}
+
+.kn-stage .kn-node-pulse {
+  animation: kn-pulse 1.6s ease-out infinite;
+}
+
+/* 大字幕淡入 */
+@keyframes kn-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kn-stage .kn-caption-big {
+  animation: kn-caption-in 0.45s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kn-stage .kn-flow-dash,
+  .kn-stage .kn-dot,
+  .kn-stage .kn-node-pulse,
+  .kn-stage .kn-caption-big {
+    animation: none !important;
+  }
+}
+
+/* =============================================================================
+ * 股票涨跌逻辑 · 水箱资金流模拟器（.sf-*，锁定深色演播厅，不随站内主题切换）
+ * 画面为一张 SVG：管道与水面都用 SVG 绘制，动效通过 SVG path 的虚线偏移动画表达。
+ * ============================================================================= */
+
+/* 管内流动：细虚线沿路径正向漂移（叠加在实心底管之上，读作「水在走」） */
+.sf-flow {
+  stroke-dasharray: 9 15;
+  animation: sf-dash-run 1.4s linear infinite;
+}
+
+.sf-flow-slow {
+  stroke-dasharray: 6 12;
+  animation: sf-dash-run 2.6s linear infinite;
+}
+
+@keyframes sf-dash-run {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+/* 水面波峰：整组横向平移一个波长，视觉上连续滚动 */
+.sf-wavec {
+  animation: sf-wave-x 2.8s linear infinite;
+}
+
+@keyframes sf-wave-x {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-26px);
+  }
+}
+
+/* 背面波 / 体内微光：波长 34、走得更慢，与正面波交错穿行 */
+.sf-wave-slow {
+  animation: sf-wave-x-slow 4.8s linear infinite;
+}
+
+@keyframes sf-wave-x-slow {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-34px);
+  }
+}
+
+/* 入水口涟漪：一圈圈从落水点扩散、渐隐。
+ * SVG 元素默认以视口原点为变换原点，必须改成以自身包围盒中心缩放 */
+.sf-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sf-ripple 2.25s ease-out infinite;
+}
+
+@keyframes sf-ripple {
+  0% {
+    transform: scale(0.08);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* 滑杆：深色演播厅配色 */
+.sf-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sf-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.sf-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #9cc5ff;
+  border: 2px solid #0a1019;
+  box-shadow: 0 0 8px rgba(95, 165, 255, 0.5);
+}
+
+.sf-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.sf-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #9cc5ff;
+  border: 2px solid #0a1019;
+}
+
+/* 分红模拟器的时间轴：每一步都能点（跳过去并暂停）。圆点和下面的文字都算命中区 */
+.sf-step {
+  cursor: pointer;
+  outline: none;
+}
+
+.sf-step-dot,
+.sf-step-name {
+  transition:
+    r 0.15s ease,
+    stroke 0.15s ease,
+    fill 0.15s ease;
+}
+
+.sf-step:hover .sf-step-dot,
+.sf-step:focus-visible .sf-step-dot {
+  r: 10;
+  stroke: #e8eef7;
+}
+
+.sf-step:hover .sf-step-name,
+.sf-step:focus-visible .sf-step-name {
+  fill: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-flow,
+  .sf-flow-slow,
+  .sf-wavec,
+  .sf-wave-slow {
+    animation: none !important;
+  }
+
+  .sf-step-dot,
+  .sf-step-name {
+    transition: none;
+  }
+
+  /* 动画停掉后涟漪会以满尺寸静止显示，直接隐藏 */
+  .sf-ripple {
+    display: none;
+  }
+}
+
+/* =============================================================================
+ * 通胀 / 通缩 / 滞胀 · 灶台模拟器（.stove-*，锁定深色演播厅，与 .sf-* 同一套规则）
+ *   火焰 = 火候（货币与需求火力，高度由组件内联 scaleY 控制，这里只管闪烁）
+ *   螺旋轮 = 工资-物价螺旋（转速/方向由组件内联 animationDuration / animationDirection 控制）
+ *   泡泡 = 沸腾强度（数量与时长由组件内联控制，CSS 只管上浮渐隐）
+ * ============================================================================= */
+.stove-flame {
+  transform-origin: center bottom;
+  animation: stove-flicker 0.9s ease-in-out infinite alternate;
+}
+
+.stove-flame2 {
+  animation-duration: 0.7s;
+  animation-delay: -0.25s;
+}
+
+.stove-flame3 {
+  animation-duration: 1.1s;
+  animation-delay: -0.5s;
+}
+
+@keyframes stove-flicker {
+  0% {
+    transform: skewX(-4deg) scaleY(0.96);
+  }
+
+  50% {
+    transform: skewX(3deg) scaleY(1.05);
+  }
+
+  100% {
+    transform: skewX(5deg) scaleY(0.92);
+  }
+}
+
+/* 螺旋轮：只有虚线圆环和箭头在转，节点标签静态放在环外，转速由内联 animationDuration 决定 */
+.stove-wheel {
+  animation: stove-spin 8s linear infinite;
+  transform-origin: center center;
+}
+
+@keyframes stove-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.stove-bubble {
+  animation: stove-rise 2.4s ease-in infinite;
+  transform-origin: center;
+}
+
+@keyframes stove-rise {
+  0% {
+    transform: translateY(0) scale(0.5);
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 0.85;
+  }
+
+  100% {
+    transform: translateY(-120px) scale(1.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stove-flame,
+  .stove-flame2,
+  .stove-flame3,
+  .stove-wheel,
+  .stove-bubble {
+    animation: none !important;
+  }
+}
+
+/* =============================================================================
+ * 货币创造 · 三幕剧舞台（已回退：?act 三幕结构弃用，恢复完整版单页模拟器）
+ * ============================================================================= */
+
+/* =============================================================================
+ * 股票涨跌逻辑 · 视频录制模式（?mode=video，.sf-video）
+ * 配色 / 字号 / 时长全部来自 StockFlowVideo.tsx 里的 VIDEO 配置（运行时注入 CSS 变量），
+ * 这里只负责结构与动画；调数值去改 VIDEO，不在这里硬编码。
+ * ============================================================================= */
+.sf-video {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  overflow: hidden;
+  background: #000;
+}
+
+.sf-video-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(165deg, var(--v-bg0) 0%, var(--v-bg1) 100%);
+}
+
+/* 极淡的网格质感 */
+.sf-video-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* 四角压暗，画面更聚焦 */
+.sf-video-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 10%, transparent 60%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+/* ---- 顶部场景标题条（120px） ---- */
+.vf-title {
+  height: var(--v-title-h);
+  flex: none;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 56px;
+}
+
+.vf-scene {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  color: var(--v-text);
+  font-size: var(--vf-title);
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.vf-scene::before {
+  content: '';
+  width: 12px;
+  height: 54px;
+  border-radius: 6px;
+  background: var(--v-gold);
+}
+
+.vf-conclusion {
+  color: #d7e1ef;
+  font-size: var(--vf-conclusion);
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+/* ---- 中部舞台（780px） ---- */
+.vf-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.vf-stage svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 载入序列：账户(0ms) → 管道(+400ms) → 池子(+800ms) → 事件盒(+1200ms)，淡入生长 */
+.vf-seq {
+  animation: vf-in 0.55s cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+
+@keyframes vf-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 聚焦镜头：600ms 缓动，禁止瞬切 */
+.vf-pool {
+  transition: transform var(--v-dur-focus) ease, opacity var(--v-dur-focus) ease, filter var(--v-dur-focus) ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.vf-pool.vf-dim {
+  opacity: 0.35;
+  filter: blur(3px);
+}
+
+.vf-pool.vf-hot {
+  transform: scale(1.25);
+}
+
+/* 水位下降时的红色光带：向下流动 */
+.vf-fall {
+  animation: vf-fall 1.1s linear infinite;
+}
+
+@keyframes vf-fall {
+  from {
+    transform: translateY(-42px);
+  }
+  to {
+    transform: translateY(42px);
+  }
+}
+
+/* 大额流出的红脉冲：一次性闪一圈 */
+.vf-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vf-pulse var(--v-dur-pulse) ease-out both;
+}
+
+@keyframes vf-pulse {
+  from {
+    opacity: 0.85;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+/* 水面波纹放慢（覆盖 .sf-wavec / .sf-wave-slow 的默认时长），波纹本身保留 */
+.sf-video .sf-wavec {
+  animation-duration: 16s;
+}
+
+.sf-video .sf-wave-slow {
+  animation-duration: 30s;
+}
+
+.sf-video .sf-flow,
+.sf-video .sf-flow-slow {
+  animation-duration: 1.1s;
+}
+
+/* 暂停时冻结 CSS 动画（SMIL 粒子由 svg.pauseAnimations() 冻结）。
+   载入序列不冻结：还没播就被冻住会永远停在透明的第一帧 */
+.sf-video.vf-paused *:not(.vf-seq):not(.vf-caption) {
+  animation-play-state: paused !important;
+}
+
+/* ---- 底部数据条（180px） ---- */
+.vf-data {
+  height: var(--v-data-h);
+  flex: none;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 0 56px;
+}
+
+.vf-stat {
+  flex: 1;
+  max-width: 560px;
+  height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 36px;
+  background: var(--v-panel);
+  border: 1px solid var(--v-panel-border);
+  border-radius: 20px;
+}
+
+.vf-stat-label {
+  color: var(--v-sub);
+  font-size: var(--vf-sub);
+  letter-spacing: 3px;
+}
+
+.vf-stat-line {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.vf-stat-num {
+  color: var(--v-text);
+  font-family: var(--vf-num-font);
+  font-size: var(--vf-num-big);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vf-stat-unit {
+  color: var(--v-sub);
+  font-size: var(--vf-sub);
+}
+
+/* ---- 底部居中的结论字幕卡片 ---- */
+.vf-caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--v-data-h) + 26px);
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  max-width: 1500px;
+  padding: 22px 48px;
+  background: rgba(5, 8, 15, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 10px solid var(--v-gold);
+  border-radius: 16px;
+  animation: vf-cap-in var(--v-dur-cap) cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+
+.vf-caption.vf-cap-leaving {
+  animation: vf-cap-out 0.3s ease both;
+}
+
+.vf-caption-text {
+  color: var(--v-text);
+  font-size: var(--vf-caption);
+  font-weight: 700;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+@keyframes vf-cap-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(26px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+@keyframes vf-cap-out {
+  to {
+    opacity: 0;
+    transform: translateX(-50%) translateY(16px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-seq,
+  .vf-caption,
+  .vf-fall,
+  .vf-pulse {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .vf-pool {
+    transition: none;
+  }
 }

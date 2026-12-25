@@ -40,7 +40,7 @@ type Triplets = Record<TripletKey, string> & { series: string[] }
  * Astro 会在服务端渲染 client:load 组件，那时 document 不存在。
  * 因为这组值只用于「首帧 SSR HTML」，而 ECharts 一律在 useEffect 里才初始化，
  * 所以图表实际取到的永远是挂载后读取的真实值。
- * 若修改了 tokens.css 的 dark 主题，请同步这里。
+ * 若修改了 tokens.css 的纸面主题，请同步这里。
  */
 /** SSR 阶段的字体兜底（与 tokens.css 的 --font-* 保持一致） */
 const SSR_FONTS = {
@@ -49,22 +49,22 @@ const SSR_FONTS = {
 }
 
 const SSR_SEED: Triplets = {
-  bg: '8 11 16',
-  surface: '14 18 24',
-  surface2: '19 24 32',
-  surface3: '26 32 41',
-  border: '30 37 48',
-  borderStrong: '44 54 68',
-  text: '232 237 243',
-  text2: '154 165 180',
-  text3: '122 134 150',
-  up: '0 200 83',
-  down: '255 59 48',
-  accent: '59 130 246',
-  accentHover: '96 165 250',
-  warn: '245 158 11',
-  info: '6 182 212',
-  series: ['59 130 246', '34 197 94', '245 158 11', '167 139 250', '236 72 153', '249 115 22'],
+  bg: '247 244 238',
+  surface: '252 250 245',
+  surface2: '243 239 230',
+  surface3: '237 232 221',
+  border: '227 220 206',
+  borderStrong: '203 194 176',
+  text: '32 29 24',
+  text2: '74 69 59',
+  text3: '110 104 92',
+  up: '188 58 23',
+  down: '23 119 72',
+  accent: '214 68 14',
+  accentHover: '178 52 6',
+  warn: '176 87 9',
+  info: '15 118 144',
+  series: ['198 60 24', '47 95 168', '216 146 10', '109 90 168', '70 126 136', '122 138 58'],
 }
 
 /** "8 11 16" → "rgb(8, 11, 16)" / "rgba(8, 11, 16, 0.12)"（逗号语法，canvas 兼容性最好） */

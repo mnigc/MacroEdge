@@ -1,0 +1,141 @@
+---
+// 方法说明：口径、权重与局限 —— 给想验证这套框架的人看的一页。
+// 纯静态、不读库；内容与 sync/ 下的计算脚本一一对应：
+//   sync_macro_consensus.py / sync_analysis_liquidity.py / sync_regime.py / sync_gold_decision.py / sync_yield_curve.py
+export const prerender = true
+
+import Layout from '../layouts/Layout.astro'
+import { PageHeader } from '../components/ui/PageHeader'
+
+const description =
+  'MACRO EDGE 的方法说明：数据来源与更新频率、净流动性、宏观一致性评分、宏观体制、黄金决策、收益率曲线与信用压力的计算口径，以及这套框架的局限与边界。'
+
+const sources = [
+  { name: 'FRED', items: '美联储总资产（WALCL）、隔夜逆回购（RRPONTSYD）、财政部一般账户（WTREGEN）、VIX、美债收益率、10 年盈亏平衡通胀（T10YIE）、10 年期实际利率（DFII10）、BBB / 高收益信用利差、CFNAI、CPI、联邦基金利率（FEDFUNDS）' },
+  { name: 'Yahoo Finance', items: 'COMEX 黄金期货（GC=F）、美元指数（DX-Y.NYB）、标普 500 等指数' },
+  { name: 'gold-api.com', items: '当日金价' },
+  { name: '公开统计渠道', items: '中国宏观数据' },
+]
+
+const methods = [
+  {
+    id: 'liquidity',
+    title: '净流动性',
+    lead: '回答「水龙头在放水还是收水」。',
+    body: [
+      '净流动性 = 美联储总资产 − 隔夜逆回购（RRP）− 财政部一般账户（TGA）。',
+      '三个量先统一换算成百万美元再相减（RRP 原始口径是十亿美元）；RRP / TGA 与美联储资产负债表发布频率不同，按日对齐并前向填充，避免把缺数据当成 0。',
+      '页面上同时给出水平、周变化与 5 年分位。净流动性扩张通常对应风险资产顺风，收缩反之——这是历史相关性经验，不是因果保证。',
+    ],
+    formula: 'Net Liquidity = WALCL − RRP − TGA',
+  },
+  {
+    id: 'consensus',
+    title: '宏观一致性评分（组合信号板核心）',
+    lead: '回答「五路信号现在同不同意」。',
+    body: [
+      '五个信号与权重：美联储资产负债表 20%、VIX 20%、10Y−2Y 利差 25%、10 年通胀预期 20%、BBB 信用利差 15%。',
+      '每个信号取最近 252 个交易日的滚动 z-score（至少 63 个样本才计算），衡量它相对过去一年偏离了多少个标准差。',
+      '方向：资产负债表扩张记正、VIX 上行记负、10Y−2Y 利差走阔记正、通胀预期上行记正、信用利差走阔记负。',
+      '综合分夹在 0–100 之间：高于 70 记为偏多、低于 30 记为偏空，高于 85 / 低于 15 记为强信号，其余为中性。',
+      '它是「状态读数」而不是预测：高分不代表一定涨，只代表这五个维度当前多数处在顺风侧。',
+    ],
+    formula: 'Score = clamp( 50 + 15 × Σ( zᵢ × wᵢ × signᵢ ), 0, 100 )',
+  },
+  {
+    id: 'regime',
+    title: '宏观体制',
+    lead: '回答「现在处在增长 × 通胀的哪个象限」。',
+    body: [
+      '六路信号：增长（CFNAI）、通胀（CPI）、政策利率（FEDFUNDS）、曲线斜率（10Y−2Y）、市场压力（VIX、BBB 利差）、实际利率（DFII10、T10YIE）。',
+      '按增长与通胀的方向归入六种体制：金发女孩、风险偏好、过热、滞胀、风险规避、复苏，并给出置信度。',
+      '每种体制附带标普 500 在历史同体制下的前瞻收益（1 / 3 / 6 / 12 个月）作对照，用来判断「这个体制历史上通常意味着什么」。',
+      '局限：体制由代理指标拼出来，切换天然滞后于市场。',
+    ],
+    formula: null,
+  },
+  {
+    id: 'gold',
+    title: '黄金决策',
+    lead: '回答「现在黄金贵不贵」，不是「该不该买」。',
+    body: [
+      '四类证据交叉验证：金价与美元的双轴滚动相关；双因子定价残差（金价 + 美元指数 DXY + 10 年期实际利率 DFII10 + 10 年通胀预期 T10YIE）；央行购金；动量。',
+      '残差为正意味着金价相对模型偏贵，为负偏便宜；相关性失效或残差走到极端时，页面会单独标注事件，而不是简单给结论。',
+    ],
+    formula: null,
+  },
+  {
+    id: 'curve-credit',
+    title: '收益率曲线与信用压力',
+    lead: '回答「资金链条哪一环开始变紧」。',
+    body: [
+      '收益率曲线：10Y−2Y 利差及其 1 年 / 5 年分位；并用 Nelson-Siegel 模型把整条曲线分解成水平（β0）、斜率（β1）、曲率（β2）三个因子，判断当前是陡峭化、平坦化还是倒挂。',
+      '信用压力：BBB 与高收益利差水平、历史分位与变化。盯的不是「会不会衰退」，而是融资条件有没有开始恶化。',
+    ],
+    formula: null,
+  },
+]
+
+const limits = [
+  '所有指标都是公开数据的二次加工，可能受数据修订、发布滞后影响；',
+  '252 个交易日的滚动窗口对结构性变化反应偏慢，极端行情里 z-score 会被历史值稀释；',
+  '体制与评分都是研究参考，不构成投资建议，不提供信号、荐股或收益承诺；',
+  '本站没有账户体系，也不对外提供订阅服务；取不到数就留空，不补数、不编造。',
+]
+
+const breadcrumb = [{ label: '首页', href: '/' }, { label: '方法说明' }]
+---
+
+<Layout title="方法说明 · 数据怎么算 - MACRO EDGE" description={description} canonical="/method" breadcrumb={breadcrumb}>
+  <div class="animate-enter">
+    <PageHeader
+      title="方法说明 · 数据怎么算"
+      subtitle="口径、权重与局限 —— 给想验证这套框架的人 · 研究参考，不构成投资建议"
+    />
+
+    <div class="flex flex-col gap-4">
+      <section class="rounded-lg border border-line bg-surface p-4">
+        <h2 class="font-mono text-2xs uppercase tracking-wider text-ink-3">数据从哪里来</h2>
+        <dl class="mt-3 divide-y divide-line">
+          {sources.map((s) => (
+            <div class="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:gap-4">
+              <dt class="w-32 shrink-0 text-base font-medium text-ink">{s.name}</dt>
+              <dd class="text-xs leading-relaxed text-ink-2">{s.items}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-ink-3">
+          每交易日由 GitHub Actions 自动拉取 → 写入 Postgres → 页面读取最新快照；图表与卡片都标注来源与截至日期。
+        </p>
+      </section>
+
+      {methods.map((m) => (
+        <section id={m.id} class="rounded-lg border border-line bg-surface p-4">
+          <h2 class="text-md font-semibold text-ink">{m.title}</h2>
+          <p class="mt-1 text-xs text-ink-3">{m.lead}</p>
+          {m.formula && (
+            <pre class="mt-3 overflow-x-auto rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-xs text-ink">{m.formula}</pre>
+          )}
+          <div class="mt-3 flex flex-col gap-2">
+            {m.body.map((p) => <p class="text-xs leading-relaxed text-ink-2">{p}</p>)}
+          </div>
+        </section>
+      ))}
+
+      <section class="rounded-lg border border-line bg-surface p-4">
+        <h2 class="font-mono text-2xs uppercase tracking-wider text-ink-3">局限与边界</h2>
+        <ul class="mt-3 list-disc space-y-1 pl-5 text-xs leading-relaxed text-ink-2">
+          {limits.map((l) => <li>{l}</li>)}
+        </ul>
+        <p class="mt-3 border-t border-line pt-3 text-xs text-ink-3">
+          回到
+          <a href="/" class="text-info hover:text-accent-hover">首页导读</a>
+          ·
+          <a href="/signal-board" class="text-info hover:text-accent-hover">组合信号板</a>
+          ·
+          <a href="https://soulcreator.cn/zh/data/invest-platform/" target="_blank" rel="noopener" class="text-info hover:text-accent-hover">经济说明书 · 平台介绍</a>
+        </p>
+      </section>
+    </div>
+  </div>
+</Layout>

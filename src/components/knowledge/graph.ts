@@ -37,6 +37,8 @@ export interface KnowledgeEdge {
    * 缺省时箭头退回「按源节点类型着色」的旧逻辑。
    */
   kind?: 'push' | 'drag' | 'link'
+  /** 情景推演时该边触发后目标节点的涨跌方向；缺省时从 label 末段的 ↑/↓ 解析 */
+  te?: 'up' | 'down'
   /** 标签落点手动微调（屏幕像素）：自动散布算法个别重叠时的人工逃生口 */
   lx?: number
   ly?: number
@@ -48,6 +50,29 @@ export interface KnowledgeStorylineStep {
   node: string
   /** 口语化的一步，如「钱印多了」 */
   text: string
+}
+
+/** 情景推演链中的一步：冲击沿 chain 逐跳传播 */
+export interface KnowledgeScenarioStep {
+  /** 该步点亮的节点 id（必须存在于 nodes；第一步是冲击源头） */
+  node: string
+  /** 触发该节点的边的 source 节点 id（缺省用上一步的 node）；用于寻找到达该节点的边并放流 */
+  via?: string
+  /** 该节点此步的涨跌方向（缺省时从触发边的 te / label 解析） */
+  effect?: 'up' | 'down'
+  /** 该步的大字幕口播词（缺省退化为触发边 label / 节点 label） */
+  note?: string
+}
+
+/** 情景预设：一键播放一条冲击传导链（如「实际利率飙升」） */
+export interface KnowledgeScenario {
+  id: string
+  /** 按钮文案，如「加息冲击」 */
+  label: string
+  /** hover 提示的一句话 */
+  desc?: string
+  /** 冲击传导链（2-7 步） */
+  chain: KnowledgeScenarioStep[]
 }
 
 /** 底部「看点」栏：每主题 2-3 个动作指引 */
@@ -67,6 +92,16 @@ export interface KnowledgeTopic {
   edges: KnowledgeEdge[]
   storyline?: KnowledgeStorylineStep[]
   watchpoints?: KnowledgeWatchpoint[]
+  scenarios?: KnowledgeScenario[]
+  /**
+   * 专属动态模拟器标识：设置后主题页渲染对应的定制模拟组件（水箱水流模拟），
+   * 而不是通用因果图画布。nodes/edges 为空数组。
+   * stock-flow = 股票涨跌逻辑（资金池），stock-dividend = 股票分红机制（利润 → 分红 → 口袋），
+   * rate-hike / rate-cut = 加息 / 降息逻辑（利率周期，共用 RateCycleSim，方向相反），
+   * inflation / deflation / stagflation = 通胀 / 通缩 / 滞胀（灶台烧汤，共用 StoveSim），
+   * money-creation = 货币创造（小岛经济学，IslandMoneySim）
+   */
+  sim?: 'stock-flow' | 'stock-dividend' | 'rate-hike' | 'rate-cut' | 'inflation' | 'deflation' | 'stagflation' | 'money-creation'
 }
 
 export type KnowledgeNodeType = KnowledgeNode['type']
@@ -129,4 +164,16 @@ export function useNodeTypePalette(): NodeTypePalette {
 
 export function typeColorOf(palette: NodeTypePalette, type: KnowledgeNodeType): string {
   return (palette[type] ?? palette.driver).color
+}
+
+/**
+ * 情景推演时该边触发后目标节点的涨跌方向：
+ * 优先显式 te；退化解析边标签末段的 ↑/↓（边标签规范「因子↑→机制→结果↓」保证多数边可解析）。
+ */
+export function edgeTargetEffect(edge: KnowledgeEdge): 'up' | 'down' | null {
+  if (edge.te) return edge.te
+  const last = edge.label.split('→').pop() ?? ''
+  if (last.includes('↑')) return 'up'
+  if (last.includes('↓')) return 'down'
+  return null
 }

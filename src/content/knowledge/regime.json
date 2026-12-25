@@ -38,6 +38,53 @@
     { "node": "growth", "text": "扩张期股商齐涨" },
     { "node": "matrix", "text": "按季节查历史胜率表" }
   ],
+  "scenarios": [
+    {
+      "id": "growth",
+      "label": "金发姑娘扩张",
+      "desc": "增长强+通胀温和：GROWTH 象限",
+      "chain": [
+        { "node": "cfnai", "effect": "up", "note": "第一步量增长：CFNAI 站上趋势线（通胀温和）" },
+        { "node": "tree", "note": "增长强+通胀稳→判定 GROWTH 扩张" },
+        { "node": "growth", "effect": "up", "note": "扩张期：股商齐涨、风险偏好高" },
+        { "node": "matrix", "note": "查历史胜率表：股票贝塔与周期股最优" }
+      ]
+    },
+    {
+      "id": "slowdown",
+      "label": "滑向滞胀",
+      "desc": "通胀失控+增长回落：防御切换",
+      "chain": [
+        { "node": "cpi", "effect": "up", "note": "通胀轴失控：CPI 站上 5%" },
+        { "node": "tree", "note": "增长回落+通胀高→SLOWDOWN/滞胀象限" },
+        { "node": "slowdown", "effect": "down", "note": "放缓期：股市震荡、防御板块领先" },
+        { "node": "matrix", "note": "查矩阵：债券防御价值开始显现" }
+      ]
+    },
+    {
+      "id": "recession",
+      "label": "衰退确认",
+      "desc": "信用报警+增长崩：RECESSION 象限",
+      "chain": [
+        { "node": "bbb", "effect": "up", "note": "信用压力轴报警：BBB 利差走阔" },
+        { "node": "tree", "note": "增长崩+利差扩→判定 RECESSION" },
+        { "node": "recession", "effect": "down", "note": "衰退期：股票与信用债承压" },
+        { "node": "matrix", "note": "查矩阵：国债与黄金为王" }
+      ]
+    },
+    {
+      "id": "recovery",
+      "label": "复苏切换",
+      "desc": "恐慌退潮：从防御切回风险资产",
+      "chain": [
+        { "node": "vix", "effect": "down", "note": "恐慌退潮：VIX 回落，压力轴解除" },
+        { "node": "tree", "note": "增长回升+压力归零→RECOVERY 复苏" },
+        { "node": "recovery", "effect": "up", "note": "复苏期：风险偏好修复，股票领先" },
+        { "node": "matrix", "note": "从防御切回风险资产的窗口打开" }
+      ]
+    }
+  ],
+
   "watchpoints": [
     {
       "title": "看象限",

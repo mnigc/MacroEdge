@@ -3,7 +3,7 @@ export const prerender = true
 
 import Layout from '../../layouts/Layout.astro'
 import { KnowledgeTopicPage } from '../../components/knowledge/KnowledgeTopicPage'
-import { mustTopic, relatedTopics } from '../../content/knowledge/topics'
+import { ALL_TOPICS_LABEL, mustTopic, relatedTopics } from '../../content/knowledge/topics'
 
 const entry = mustTopic('credit')
 const topic = entry.data
@@ -57,7 +57,7 @@ const relatedSearches = {
         { href: '/knowledge/liquidity', label: '流动性机制' },
         { href: '/knowledge/recession', label: '衰退机制' },
         { href: '/knowledge/interest-rate', label: '利率机制' },
-        { href: '/knowledge', label: '查看全部 10 个主题' },
+        { href: '/knowledge', label: ALL_TOPICS_LABEL },
       ],
     },
   ],
