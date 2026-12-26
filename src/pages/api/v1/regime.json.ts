@@ -23,66 +23,63 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v))
 }
 
+// 注意：这里不做子查询级 try/catch。查询成功但无记录时返回 null/[]（视为该序列真实缺失），
+// 而连接失败 / SQL 报错必须抛给外层返回 500 + x-db-failed——否则「DATABASE_URL 丢失」会被
+// 伪装成 HTTP 200 的全缺失响应，进而被 CDN / 边缘缓存钉住数十分钟。
 async function valAtDate(code: string, asOf: string, region: string = 'US'): Promise<number | null> {
-  try {
-    const row = await queryOne<any>(
-      `SELECT d.value FROM indicator_data d
-       JOIN indicators i ON i.id = d.indicator_id
-       WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
-       ORDER BY d.period_date DESC LIMIT 1`,
-      [code, region, asOf]
-    )
-    return row ? Number(row.value) : null
-  } catch { return null }
+  const row = await queryOne<any>(
+    `SELECT d.value FROM indicator_data d
+     JOIN indicators i ON i.id = d.indicator_id
+     WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
+     ORDER BY d.period_date DESC LIMIT 1`,
+    [code, region, asOf]
+  )
+  return row ? Number(row.value) : null
 }
 
 async function sparklineData(code: string, months: number = 12): Promise<{ date: string; value: number }[]> {
-  try {
-    const fredCode = INDICATOR_CODE_MAP[code]
-    if (!fredCode) return []
-    // 按时间窗取数而非 LIMIT 行数：日频与月频序列「12 个月」对应的行数差一个量级
-    const since = new Date()
-    since.setMonth(since.getMonth() - months)
-    const rows = await query<any>(
-      `SELECT d.period_date, d.value FROM indicator_data d
-       JOIN indicators i ON i.id = d.indicator_id
-       WHERE i.code = ? AND i.region = 'US' AND d.value IS NOT NULL AND d.period_date >= ?
-       ORDER BY d.period_date DESC`,
-      [fredCode, toDateStr(since)]
-    )
-    return rows.reverse().map((r: any) => ({
-      date: toDateStr(r.period_date),
-      value: Number(r.value),
-    }))
-  } catch { return [] }
+  const fredCode = INDICATOR_CODE_MAP[code]
+  if (!fredCode) return []
+  // 按时间窗取数而非 LIMIT 行数：日频与月频序列「12 个月」对应的行数差一个量级
+  const since = new Date()
+  since.setMonth(since.getMonth() - months)
+  const rows = await query<any>(
+    `SELECT d.period_date, d.value FROM indicator_data d
+     JOIN indicators i ON i.id = d.indicator_id
+     WHERE i.code = ? AND i.region = 'US' AND d.value IS NOT NULL AND d.period_date >= ?
+     ORDER BY d.period_date DESC`,
+    [fredCode, toDateStr(since)]
+  )
+  return rows.reverse().map((r: any) => ({
+    date: toDateStr(r.period_date),
+    value: Number(r.value),
+  }))
 }
 
 // 「一年前」基期的最大允许偏差：月频序列发布常滞后数周，超窗视为基期缺失
 const YoY_WINDOW_DAYS = 45
 
 async function yoyAtDate(code: string, asOf: string, region: string = 'US'): Promise<number | null> {
-  try {
-    const rows = await query<any>(
-      `SELECT d.period_date, d.value FROM indicator_data d
-       JOIN indicators i ON i.id = d.indicator_id
-       WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
-       ORDER BY d.period_date DESC LIMIT 24`,
-      [code, region, asOf]
-    )
-    if (!rows || rows.length < 2) return null
-    const current = Number(rows[0].value)
-    const asOfMs = new Date(toDateStr(rows[0].period_date)).getTime()
-    const yearAgoTargetMs = asOfMs - 365.25 * 24 * 3600 * 1000
-    let yearAgo: number | null = null
-    let minDiff = Number.POSITIVE_INFINITY
-    for (const r of rows) {
-      const diff = Math.abs(new Date(toDateStr(r.period_date)).getTime() - yearAgoTargetMs)
-      if (diff < minDiff) { minDiff = diff; yearAgo = Number(r.value) }
-    }
-    // 基期距「一年前」过远（序列历史不足或断档）→ 不产出失真的同比
-    if (yearAgo == null || yearAgo === 0 || minDiff > YoY_WINDOW_DAYS * 24 * 3600 * 1000) return null
-    return +(((current - yearAgo) / yearAgo) * 100).toFixed(2)
-  } catch { return null }
+  const rows = await query<any>(
+    `SELECT d.period_date, d.value FROM indicator_data d
+     JOIN indicators i ON i.id = d.indicator_id
+     WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
+     ORDER BY d.period_date DESC LIMIT 24`,
+    [code, region, asOf]
+  )
+  if (!rows || rows.length < 2) return null
+  const current = Number(rows[0].value)
+  const asOfMs = new Date(toDateStr(rows[0].period_date)).getTime()
+  const yearAgoTargetMs = asOfMs - 365.25 * 24 * 3600 * 1000
+  let yearAgo: number | null = null
+  let minDiff = Number.POSITIVE_INFINITY
+  for (const r of rows) {
+    const diff = Math.abs(new Date(toDateStr(r.period_date)).getTime() - yearAgoTargetMs)
+    if (diff < minDiff) { minDiff = diff; yearAgo = Number(r.value) }
+  }
+  // 基期距「一年前」过远（序列历史不足或断档）→ 不产出失真的同比
+  if (yearAgo == null || yearAgo === 0 || minDiff > YoY_WINDOW_DAYS * 24 * 3600 * 1000) return null
+  return +(((current - yearAgo) / yearAgo) * 100).toFixed(2)
 }
 
 function decideRegime(signals: Map<string, RegimeSignal>): { regime: RegimeType; score: number } {
@@ -209,7 +206,7 @@ export const GET = withCache(async () => {
     console.error('[Regime]', err.message)
     return new Response(
       JSON.stringify({ success: false, error: 'Internal error' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json', 'x-db-failed': '1' } }
     )
   }
 }, 600)

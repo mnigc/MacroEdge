@@ -17,7 +17,8 @@ export function withCache(
       );
     }
     const headers = new Headers(response.headers);
-    if (response.status === 200) {
+    // x-db-failed 标记的是降级响应：即便业务层返回 200 也不允许 CDN / 浏览器缓存。
+    if (response.status === 200 && !headers.has('x-db-failed')) {
       if (import.meta.env?.PROD) {
         // stale-while-revalidate：TTL 过期后先回旧内容、后台刷新，
         // 避免到期瞬间所有请求同时冷查询打库

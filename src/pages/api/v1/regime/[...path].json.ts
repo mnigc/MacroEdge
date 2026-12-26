@@ -8,42 +8,40 @@ import type { Anomaly, BacktestSnapshot, BacktestSummary } from '../../../../lib
 // 「一年前」基期的最大允许偏差：月频序列发布常滞后数周，超窗视为基期缺失
 const YoY_WINDOW_DAYS = 45
 
+// 同 regime.json：只在「查询成功但无记录」时返回 null；DB 连接/查询失败向上抛，
+// 由外层统一返回 500，避免全空 anomalies 以 200 被边缘缓存保存。
 async function yoyAtDate(code: string, asOf: string, region: string = 'US'): Promise<number | null> {
-  try {
-    const rows = await query<any>(
-      `SELECT d.period_date, d.value FROM indicator_data d
-       JOIN indicators i ON i.id = d.indicator_id
-       WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
-       ORDER BY d.period_date DESC LIMIT 24`,
-      [code, region, asOf]
-    )
-    if (!rows || rows.length < 2) return null
-    const current = Number(rows[0].value)
-    const asOfMs = new Date(toDateStr(rows[0].period_date)).getTime()
-    const yearAgoTargetMs = asOfMs - 365.25 * 24 * 3600 * 1000
-    let yearAgo: number | null = null
-    let minDiff = Number.POSITIVE_INFINITY
-    for (const r of rows) {
-      const diff = Math.abs(new Date(toDateStr(r.period_date)).getTime() - yearAgoTargetMs)
-      if (diff < minDiff) { minDiff = diff; yearAgo = Number(r.value) }
-    }
-    // 基期距「一年前」过远（序列历史不足或断档）→ 不产出失真的同比
-    if (yearAgo == null || yearAgo === 0 || minDiff > YoY_WINDOW_DAYS * 24 * 3600 * 1000) return null
-    return +(((current - yearAgo) / yearAgo) * 100).toFixed(2)
-  } catch { return null }
+  const rows = await query<any>(
+    `SELECT d.period_date, d.value FROM indicator_data d
+     JOIN indicators i ON i.id = d.indicator_id
+     WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
+     ORDER BY d.period_date DESC LIMIT 24`,
+    [code, region, asOf]
+  )
+  if (!rows || rows.length < 2) return null
+  const current = Number(rows[0].value)
+  const asOfMs = new Date(toDateStr(rows[0].period_date)).getTime()
+  const yearAgoTargetMs = asOfMs - 365.25 * 24 * 3600 * 1000
+  let yearAgo: number | null = null
+  let minDiff = Number.POSITIVE_INFINITY
+  for (const r of rows) {
+    const diff = Math.abs(new Date(toDateStr(r.period_date)).getTime() - yearAgoTargetMs)
+    if (diff < minDiff) { minDiff = diff; yearAgo = Number(r.value) }
+  }
+  // 基期距「一年前」过远（序列历史不足或断档）→ 不产出失真的同比
+  if (yearAgo == null || yearAgo === 0 || minDiff > YoY_WINDOW_DAYS * 24 * 3600 * 1000) return null
+  return +(((current - yearAgo) / yearAgo) * 100).toFixed(2)
 }
 
 async function latestVal(code: string, region: string = 'US'): Promise<number | null> {
-  try {
-    const row = await queryOne<any>(
-      `SELECT d.value FROM indicator_data d
-       JOIN indicators i ON i.id = d.indicator_id
-       WHERE i.code = ? AND i.region = ? AND d.value IS NOT NULL
-       ORDER BY d.period_date DESC LIMIT 1`,
-      [code, region]
-    )
-    return row ? Number(row.value) : null
-  } catch { return null }
+  const row = await queryOne<any>(
+    `SELECT d.value FROM indicator_data d
+     JOIN indicators i ON i.id = d.indicator_id
+     WHERE i.code = ? AND i.region = ? AND d.value IS NOT NULL
+     ORDER BY d.period_date DESC LIMIT 1`,
+    [code, region]
+  )
+  return row ? Number(row.value) : null
 }
 
 async function latestYoY(code: string, region: string = 'US'): Promise<number | null> {
@@ -51,16 +49,14 @@ async function latestYoY(code: string, region: string = 'US'): Promise<number | 
 }
 
 async function valNDaysAgo(code: string, offset: number, region: string = 'US'): Promise<number | null> {
-  try {
-    const row = await queryOne<any>(
-      `SELECT d.value FROM indicator_data d
-       JOIN indicators i ON i.id = d.indicator_id
-       WHERE i.code = ? AND i.region = ? AND d.value IS NOT NULL
-       ORDER BY d.period_date DESC LIMIT 1 OFFSET ?`,
-      [code, region, offset]
-    )
-    return row ? Number(row.value) : null
-  } catch { return null }
+  const row = await queryOne<any>(
+    `SELECT d.value FROM indicator_data d
+     JOIN indicators i ON i.id = d.indicator_id
+     WHERE i.code = ? AND i.region = ? AND d.value IS NOT NULL
+     ORDER BY d.period_date DESC LIMIT 1 OFFSET ?`,
+    [code, region, offset]
+  )
+  return row ? Number(row.value) : null
 }
 
 async function detectAnomalies(): Promise<Anomaly[]> {
@@ -210,7 +206,7 @@ async function handleAnomalies(): Promise<Response> {
     console.error('[Anomaly]', err.message)
     return new Response(
       JSON.stringify({ success: false, error: 'Internal error' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json', 'x-db-failed': '1' } }
     )
   }
 }
@@ -423,7 +419,7 @@ async function handleBacktest(url: URL): Promise<Response> {
     console.error('[RegimeBacktest]', err.message)
     return new Response(
       JSON.stringify({ success: false, error: 'Internal error' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json', 'x-db-failed': '1' } }
     )
   }
 }
