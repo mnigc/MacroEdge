@@ -33,7 +33,7 @@ jobs:
       - name: 构建
         run: npm run build
         env:
-          SITE_URL: https://invest.soulcreator.cn
+          SITE_URL: https://macroedge.soulcreator.cn
 
       - name: 部署到 Cloudflare Workers
         uses: cloudflare/wrangler-action@v3

@@ -1,4 +1,4 @@
-name = "invest-platform"
+name = "macroedge"
 # 固定账号，CI（GitHub Actions）里用 API Token 部署时免歧义
 account_id = "5510caca1bff855b33d7d703198806a7"
 compatibility_date = "2025-09-01"
@@ -19,3 +19,8 @@ enabled = true
 # Smart Placement 使全站共享同一份边缘缓存，命中率接近 100%。
 [placement]
 mode = "smart"
+
+# 自定义域名（Cloudflare 自动配置 DNS 与证书）
+[[routes]]
+pattern = "macroedge.soulcreator.cn"
+custom_domain = true

@@ -44,7 +44,7 @@ npm run dev
 - 百度站长平台：`https://ziyuan.baidu.com`
 
 站点域名统一在 `astro.config.mjs` 的 `site` 配置，默认即生产域名
-`https://invest.soulcreator.cn`（sitemap / rss / canonical / JSON-LD 均由此派生）。
+`https://macroedge.soulcreator.cn`（sitemap / rss / canonical / JSON-LD 均由此派生）。
 预览环境等场景可用环境变量覆盖：
 
 ```bash

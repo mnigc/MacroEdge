@@ -2,7 +2,7 @@ import rss from '@astrojs/rss'
 import type { APIContext } from 'astro'
 
 export async function GET(context: APIContext) {
-  const site = context.site?.toString() ?? 'https://invest.soulcreator.cn/'
+  const site = context.site?.toString() ?? 'https://macroedge.soulcreator.cn/'
   const pubDate = new Date()
 
   return rss({
