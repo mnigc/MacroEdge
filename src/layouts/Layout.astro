@@ -4,7 +4,6 @@ import '../styles/global.css'
 import Nav from '../components/Nav.astro'
 import RelatedSearches from '../components/RelatedSearches.astro'
 import { DataFreshness } from '../components/ui/DataFreshness'
-import { DonateButton } from '../components/ui/DonateButton'
 
 export interface BreadcrumbItem {
   label: string
@@ -169,16 +168,7 @@ const jsonLdArr = [
         <Nav />
 
         <div class="topbar-actions">
-          {/* 回链主站：invest 是「经济说明书」的专业站，不是独立品牌 */}
-          <a
-            class="hidden items-center rounded-md px-2 py-1 text-xs text-ink-3 transition-colors duration-1 hover:bg-surface-2 hover:text-ink md:inline-flex"
-            href="https://soulcreator.cn/zh/"
-            target="_blank"
-            rel="noopener"
-          >
-            经济说明书 ↗
-          </a>
-          <DonateButton client:load />
+          {/* 捐赠入口与主站回链统一收在页面底部的跨专业站组件 <em-stations> 里，顶栏只留数据新鲜度 */}
           <DataFreshness client:load />
         </div>
       </header>
