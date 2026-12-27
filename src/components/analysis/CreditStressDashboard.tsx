@@ -6,6 +6,7 @@ import { LoadingSkeleton } from '../ui/LoadingSkeleton'
 import { EmptyState, ErrorState } from '../ui/States'
 import { MacroCard } from '../ui/MacroCard'
 import { StatTile } from '../ui/StatTile'
+import { STRESS_CN, cn } from '../../lib/labels'
 import { DataTable } from '../ui/DataTable'
 import {
   categoryAxis, chartAnimation, chartDataZoom, chartGrid, chartLegend,
@@ -178,7 +179,7 @@ export default function CreditStressDashboard() {
           <StatTile label="BBB-HY 溢价" value={data.currentSpread.wedge != null ? `${data.currentSpread.wedge.toFixed(2)}%` : '--'} sub="HY − BBB，走阔=风险资产要求更高补偿" />
           <StatTile label="历史分位" value={data.currentSpread.percentile5y != null ? `${pctRank(data.currentSpread.percentile5y)}%` : '--'} sub={data.currentSpread.spreadZScore != null ? `Z: ${data.currentSpread.spreadZScore.toFixed(2)}` : undefined} />
           <StatTile label="复合指数" value={data.combinedStress.combinedIndex != null ? data.combinedStress.combinedIndex.toFixed(3) : '--'} tone={statusTone} />
-          <StatTile label="状态" value={data.combinedStress.status.toUpperCase()} sub={data.updatedAt} />
+          <StatTile label="状态" value={cn(STRESS_CN, data.combinedStress.status)} sub={data.updatedAt} />
         </div>
         <div className="mt-3 flex items-center gap-3 text-xs text-ink-3">
           <span className={`font-semibold ${statusClass}`}>{data.combinedStress.status.toUpperCase()}</span>

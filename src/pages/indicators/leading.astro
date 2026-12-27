@@ -7,13 +7,13 @@ import IndicatorGuide from '../../components/ui/IndicatorGuide.astro'
 import LeadingIndicatorDashboard from '../../components/LeadingIndicatorDashboard'
 
 const description =
-  '领先指标与衰退预警：Sahm Rule 萨姆法则（衰退开关）、NFCI 金融状况指数、初请失业金 ICSA、核心资本品订单、营建许可、密歇根消费者信心、产能利用率、G7 工业产出。'
+  '领先指标与衰退预警：Sahm Rule 萨姆法则（衰退开关）、NFCI 金融状况指数、初请失业金 ICSA、核心资本品订单、营建许可、密歇根消费者信心、产能利用率、非农就业。'
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Dataset',
   name: '领先指标与衰退预警数据集',
   description,
-  keywords: '衰退预警,Sahm Rule,萨姆法则,衰退预测,NFCI,金融状况指数,初请失业金,营建许可,G7 工业产出,经济衰退',
+  keywords: '衰退预警,Sahm Rule,萨姆法则,衰退预测,NFCI,金融状况指数,初请失业金,营建许可,经济衰退',
   creator: { '@type': 'Organization', name: 'MACRO EDGE' },
   distribution: { '@type': 'DataDownload', encodingFormat: 'text/html' },
   variableMeasured: [
@@ -29,7 +29,7 @@ const jsonLd = {
 
 const breadcrumb = [
   { label: '首页', href: '/' },
-  { label: '指标', href: '/signal-board' },
+  { label: '指标', href: '/indicators' },
   { label: '领先指标 衰退预警' },
 ]
 
@@ -38,7 +38,6 @@ const relatedSearches = {
     {
       title: '衰退相关',
       links: [
-        { href: '/knowledge/recession', label: '衰退预警机制' },
         { href: '/analysis/yield-curve', label: '收益率曲线倒挂' },
         { href: '/analysis/credit-stress', label: '信用利差' },
         { href: '/signals/regime', label: '宏观体制' },
@@ -73,14 +72,13 @@ const relatedSearches = {
   <div class="animate-enter">
     <PageHeader
       title="领先指标 · 衰退预警 · Sahm Rule"
-      subtitle="金融状况 · 就业 · 生产 · 需求 · 地产 · 信心 · 全球 G7 工业"
+      subtitle="金融状况 · 就业 · 生产 · 需求 · 地产 · 信心"
     />
 
     <IndicatorGuide>
       <p slot="summary">
         <strong class="text-ink">衰退预警规则：</strong>Sahm Rule ≥ 0.5 <strong class="text-ink">且</strong> NFCI 转正 =
-        高置信衰退信号；仅其一触发时，按「预警」对待而非「确认」。叠加 <strong class="text-ink">G7 复合 IP 同比 &lt; 0</strong>
-        = 全球衰退共振信号，置信度进一步抬升。
+        高置信衰退信号；仅其一触发时，按「预警」对待而非「确认」。
       </p>
       <p class="my-1.5">
         <strong class="text-ink">领先指标</strong>的价值在于抢时间。GDP、非农这类数据虽然权威，但发布滞后且常被大幅修订；

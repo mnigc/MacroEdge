@@ -6,6 +6,7 @@ import { LoadingSkeleton } from './ui/LoadingSkeleton'
 import { ErrorState, EmptyState } from './ui/States'
 import { ResponsiveChartBox } from './charts/ChartBox'
 import {
+  defaultZoomStart,
   categoryAxis,
   chartAnimation,
   chartDataZoom,
@@ -86,7 +87,7 @@ function EnergyChart({ series }: { series: CommoditySeries[] }) {
         valueAxis(t, { name: '美元/桶', nameTextStyle: axisNameStyle(t.text3) }),
         rightValueAxis(t, { name: '美元/百万英热', nameTextStyle: axisNameStyle(t.text3) }),
       ],
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(axis.length), end: 100 })],
       series: [
         lineSeries('WTI', axis.map((d) => asOfLookup(wtiPts, d)), t.series[1], {
           lineStyle: { width: 1.3, color: t.series[1] },
@@ -139,7 +140,7 @@ function MetalsChart({ series }: { series: CommoditySeries[] }) {
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, axis),
       yAxis: valueAxis(t, { name: '美元/吨', nameTextStyle: axisNameStyle(t.text3) }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(axis.length), end: 100 })],
       series: [
         lineSeries('铜', axis.map((d) => asOfLookup(copperPts, d)), t.series[3], {
           lineStyle: { width: 1.3, color: t.series[3] },
@@ -174,7 +175,7 @@ function SpreadsChart({ spreads }: { spreads: CommoditySpreadPoint[] }) {
         valueAxis(t, { name: '美元/桶', nameTextStyle: axisNameStyle(t.text3) }),
         rightValueAxis(t, { name: '倍', nameTextStyle: axisNameStyle(t.text3) }),
       ],
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries(
           '布伦特-WTI 价差',
@@ -198,7 +199,7 @@ function SpreadsChart({ spreads }: { spreads: CommoditySpreadPoint[] }) {
 
 /* --------------------------------------------------------------------------- */
 
-/** 全球商品综合指数（CRB/IMF 综合）：单线 + 同比磁贴，作为总水位锚定 */
+/** IMF 全球商品价格指数（FRED: PALLFNFINDEXM）：单线 + 同比磁贴，作为总水位锚定 */
 function GlobalCompositeChart({ series }: { series: CommoditySeries[] }) {
   const t = useChartTheme()
   const option = useMemo(() => {
@@ -217,7 +218,7 @@ function GlobalCompositeChart({ series }: { series: CommoditySeries[] }) {
         valueAxis(t, { name: '指数(2016=100)', nameTextStyle: axisNameStyle(t.text3) }),
         rightValueAxis(t, { name: '%', nameTextStyle: axisNameStyle(t.text3) }),
       ],
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries('全球商品综合', global.data.map((p) => p.value), t.series[0], {
           lineStyle: { width: 1.4, color: t.series[0] },
@@ -334,7 +335,7 @@ export default function CommodityDashboard() {
         })}
       </div>
 
-      <MacroCard title="全球商品综合 — CRB/IMF 综合指数">
+      <MacroCard title="全球商品综合 — IMF 全球商品价格指数">
         <GlobalCompositeChart series={data.series} />
         <LegendNote
           items={[

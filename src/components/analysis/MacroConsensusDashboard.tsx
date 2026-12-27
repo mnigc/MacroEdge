@@ -7,6 +7,7 @@ import { EmptyState, ErrorState } from '../ui/States'
 import { MacroCard } from '../ui/MacroCard'
 import { StatTile } from '../ui/StatTile'
 import { NowcastCard } from './NowcastCard'
+import { DIRECTION_CN, STRENGTH_CN, cn } from '../../lib/labels'
 import {
   categoryAxis, chartAnimation, chartDataZoom, chartGrid, chartLegend,
   chartTooltip, lineSeries, valueAxis, defaultZoomStart,
@@ -89,8 +90,8 @@ export default function MacroConsensusDashboard() {
           <StatTile label="流动性" value={data.consensusScore.liquidity != null ? `${data.consensusScore.liquidity}` : '--'} tone={CAT_TONE.liquidity} />
         </div>
         <div className="mt-3 flex items-center gap-3 text-xs text-ink-3">
-          <span className={`font-semibold ${dirClass}`}>{data.consensusScore.direction.toUpperCase()}</span>
-          <span>强度 {data.consensusScore.strength} · 置信度 {data.consensusScore.confidence}%</span>
+          <span className={`font-semibold ${dirClass}`}>{cn(DIRECTION_CN, data.consensusScore.direction)}</span>
+          <span>强度 {cn(STRENGTH_CN, data.consensusScore.strength)} · 置信度 {data.consensusScore.confidence}%</span>
         </div>
       </MacroCard>
 

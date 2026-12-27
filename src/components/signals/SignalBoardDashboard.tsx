@@ -853,7 +853,7 @@ export function SignalBoardDashboard() {
           sub={
             tiles.netLiqDelta != null
               ? `${tiles.netLiqDelta >= 0 ? '+' : ''}${tiles.netLiqDelta.toFixed(2)}T / 周`
-              : '6 月窗口'
+              : '周变化'
           }
           accent="cyan"
           tone={tiles.netLiqDelta != null && tiles.netLiqDelta < 0 ? 'down' : 'neutral'}

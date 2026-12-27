@@ -6,6 +6,7 @@ import { LoadingSkeleton } from '../ui/LoadingSkeleton'
 import { EmptyState, ErrorState } from '../ui/States'
 import { MacroCard } from '../ui/MacroCard'
 import { StatTile } from '../ui/StatTile'
+import { CURVE_SIGNAL_CN, cn } from '../../lib/labels'
 import {
   categoryAxis, chartAnimation, chartDataZoom, chartGrid, chartLegend,
   chartTooltip, lineSeries, valueAxis, eventLine, defaultZoomStart,
@@ -155,7 +156,7 @@ export default function YieldCurveRegimeDashboard() {
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <span className={`rounded-sm border border-line bg-surface-2 px-2 py-0.5 text-2xs font-bold ${sigTone}`}>
-            {data.currentSpread.signal.toUpperCase()}
+            {cn(CURVE_SIGNAL_CN, data.currentSpread.signal)}
           </span>
           <span className="text-xs leading-relaxed text-ink-2">{data.currentSpread.signalDesc}</span>
         </div>

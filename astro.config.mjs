@@ -24,10 +24,14 @@ export default defineConfig({
         !page.startsWith(SITE_URL + '/indicators/fed-funds'),
     }),
   ],
-  // 本项目是 SSR：index.astro 与 api/v1/* 路由用 prerender = false 走服务端渲染
-  // （首页 302、DB 查询接口），@astrojs/cloudflare 也是 SSR 适配器。
-  // 用 output: 'server'，各页面靠 export const prerender = true 静态预渲染。
+  // 本项目是 SSR：api/v1/* 与 /weekly 走服务端渲染（DB 查询），@astrojs/cloudflare
+  // 是 SSR 适配器；其余页面靠 export const prerender = true 静态预渲染。
   output: 'server',
+  // 全站 URL 不带尾斜杠：canonical / 站内链接 / sitemap 都是 /xxx 形式，
+  // 之前默认的 directory 产物会让每个预渲染页 307 到 /xxx/，既多一跳 RTT
+  // 又让 canonical 指向重定向 URL。format: 'file' 产出 xxx.html，直接 200。
+  trailingSlash: 'never',
+  build: { format: 'file' },
   adapter: cloudflare(),
   // 本项目不用 src/fetch.ts 自定义入口。Astro 7 默认会探测该文件；dev 环境下
   // 解析结果不稳定——一旦被误判为存在自定义 handler，内置 pipeline（含

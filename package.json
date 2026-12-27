@@ -25,7 +25,6 @@
     "echarts": "^5.5.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
-    "reactflow": "^11.11.4",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {

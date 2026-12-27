@@ -1,0 +1,119 @@
+---
+// 数据与口径变更日志：新增/停更指标、口径调整、颜色与展示规则变更都记在这里。
+export const prerender = true
+
+import Layout from '../layouts/Layout.astro'
+import { PageHeader } from '../components/ui/PageHeader'
+
+const description =
+  'MACRO EDGE 数据与口径变更日志：指标新增与停更、计算口径调整、展示规则（涨跌颜色、单位、枚举中文化）与数据修复记录。'
+
+const entries = [
+  {
+    date: '2026-12-27',
+    title: '深色主题 + 首页数据首屏',
+    items: [
+      '新增跟随系统 / 浅色（纸面）/ 深色（夜墨）三档主题，偏好存 localStorage；图表、首帧底色、theme-color 与跨专业站组件随 html[data-theme] 同步切换。',
+      '首页升级为实时状态面板：宏观共识风险偏好分、宏观体制、净流动性 5Y 分位与体制信号快照，均读现有轻量 API；取不到即留空，不补数。',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    title: '知识图谱与资金地图模块下线（已迁至主站）',
+    items: [
+      '移除 /knowledge 索引及 15 个主题页、/money-map 页面、对应 React 组件、静态 JSON 知识库与资金地图数据，以及相关专属 CSS、字体/颜色令牌、reactflow 依赖与 docs/video 录屏素材。',
+      '站内导航、相关搜索、正文交叉链接、RSS 与 404 页同步清理；原「知识」分组调整为「资料」，仅保留方法说明与更新日志。',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    title: '颜色口径切换为绿涨红跌 + 数据与展示修正',
+    items: [
+      '涨跌颜色改为国际口径「绿涨红跌」（--c-up 绿 / --c-down 红）：全站数字、状态条与图表同步切换；风险状态色（正常=绿、高压=红）随之统一。',
+      '初请失业金（ICSA）单位修正：FRED 原始口径为「人」，此前误标为「千人」并导致图表放大 10 倍；现统一按「万人」展示（18.1 万 = 181,000 人）。',
+      '移除 G7 工业产出（德/日/英/加）相关图表、判定规则与同步任务：该序列自 2024-03 起停更，不再作为有效信号。',
+      '同步层新增日期上界校验：跳过 FRED 返回的未来日期观测，并清理库内已有的未来日期行。',
+      '文案修正：大宗商品「CRB 综合指数」更正为「IMF 全球商品价格指数」（PALLFNFINDEXM）；移除首页 / 方法说明中的「中国宏观数据」残留；分析页英文枚举（如 flight_to_quality / high_stress / STRONG_BUY）统一中文化。',
+      '体验与 SEO：新增指标总览、分析总览、更新日志与中文 404 页；全站 URL 去尾斜杠（消除 307 跳转）；RSS 改为构建期生成；数据新鲜度按交易日历判定，周末不再误报黄灯。',
+      '图表：补充无障碍 aria 描述，支持下载 PNG 与 CSV；统一 dataZoom 默认展示窗口。',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    title: '接口防缓存污染',
+    items: [
+      'DB 异常时 regime 系列接口改为返回 500 并带 x-db-failed 头，降级响应不再被边缘缓存钉住 30 分钟。',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    title: '顶栏精简',
+    items: [
+      '顶栏移除主站回链与捐赠按钮，捐赠入口并入页面底部跨专业站组件。',
+    ],
+  },
+  {
+    date: '2026-09',
+    title: 'GDP Nowcast 接入宏观共识页',
+    items: [
+      '亚特兰大联储 GDPNow 与圣路易斯联储 ENI（FRED: STLENI）双源对照，接入 /analysis/macro-consensus。',
+    ],
+  },
+  {
+    date: '2026-08',
+    title: '流动性缺口补齐 / 大宗商品页 / 领先指标页',
+    items: [
+      '全球流动性新增 IORB、银行体系准备金（WRESBAL）、M1 / M2 与剪刀差、SOFR−IORB 利差。',
+      '新增 /indicators/commodities（WTI、布伦特、天然气、铜、铁矿石、IMF 商品价格指数）与 /indicators/leading（Sahm Rule、NFCI、初请失业金、营建许可、消费者信心等）。',
+    ],
+  },
+]
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: '数据与口径变更日志',
+  description,
+  inLanguage: 'zh-CN',
+}
+
+const breadcrumb = [{ label: '首页', href: '/' }, { label: '更新日志' }]
+---
+
+<Layout
+  title="数据与口径变更日志 - MACRO EDGE"
+  description={description}
+  canonical="/changelog"
+  jsonLd={jsonLd}
+  breadcrumb={breadcrumb}
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="数据与口径变更日志"
+      subtitle="指标新增 / 停更、口径调整、展示规则与数据修复记录"
+    />
+
+    <div class="flex flex-col gap-4">
+      {
+        entries.map((e) => (
+          <section class="rounded-lg border border-line bg-surface p-4">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span class="num font-mono text-2xs tracking-wider text-accent">{e.date}</span>
+              <h2 class="text-md font-semibold text-ink">{e.title}</h2>
+            </div>
+            <ul class="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-ink-2">
+              {e.items.map((it) => (
+                <li>{it}</li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+    </div>
+
+    <p class="mt-4 text-xs leading-relaxed text-ink-3">
+      口径细节见 <a href="/method" class="text-info hover:text-accent-hover">方法说明</a>；
+      当前指标清单见 <a href="/indicators" class="text-info hover:text-accent-hover">指标总览</a>。
+    </p>
+  </div>
+</Layout>

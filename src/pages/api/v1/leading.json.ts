@@ -4,15 +4,13 @@ import { query } from '../../../lib/db';
 import { withCache } from '../../../lib/cache';
 import { toDateStr } from '../../../lib/date';
 import { loadSeries } from '../../../lib/series';
-import { sahmRule, yoySeries } from '../../../lib/seriesMath';
+import { sahmRule } from '../../../lib/seriesMath';
 import type {
   LeadingResponse,
   LeadingSeries,
   LeadingCode,
   SahmSignal,
-  G7IpPoint,
 } from '../../../lib/core';
-import type { Point } from '../../../lib/seriesMath';
 
 const CODES: { code: LeadingCode; zh: string; en: string }[] = [
   { code: 'NFCI', zh: '芝加哥联储金融状况指数', en: 'Chicago Fed NFCI' },
@@ -24,14 +22,7 @@ const CODES: { code: LeadingCode; zh: string; en: string }[] = [
   { code: 'PERMIT', zh: '营建许可', en: 'Building Permits' },
   { code: 'CORE_CAPEX_ORDERS', zh: '核心资本品订单', en: 'Core Capital Goods Orders' },
   { code: 'CONSUMER_SENT', zh: '密歇根消费者信心', en: 'UoM Consumer Sentiment' },
-  // G7 工业产出（OECD via FRED；2024-03 后停止更新）
-  { code: 'DE_IP', zh: '德国工业产出', en: 'Germany IP' },
-  { code: 'JP_IP', zh: '日本工业产出', en: 'Japan IP' },
-  { code: 'GB_IP', zh: '英国工业产出', en: 'UK IP' },
-  { code: 'CA_IP', zh: '加拿大工业产出', en: 'Canada IP' },
 ];
-
-const G7_IP_CODES: LeadingCode[] = ['DE_IP', 'JP_IP', 'GB_IP', 'CA_IP'];
 
 const SAHM_THRESHOLD = 0.5;
 
@@ -98,57 +89,11 @@ export const GET = withCache(async () => {
     const unrate = results[CODES.findIndex((c) => c.code === 'UNRATE')] ?? [];
     const sahm = sahmRule(unrate);
 
-    // ── 派生：G7 IP 12 月同比等权平均 ──
-    // 各国产出索引基期不同（DE=2015、JP=2015、GB=2015、CA=2015），但同比是相对量，
-    // 直接相加后除以国家数即可。注意月频索引的国家发布节奏不同，
-    // 用「每个日期把有值的国家等权平均」避免数据缺漏国家导致断点。
-    const yoyByCode: Record<string, { date: string; value: number | null }[]> = {};
-    for (const code of G7_IP_CODES) {
-      const idx = CODES.findIndex((c) => c.code === code);
-      const points = results[idx] ?? [];
-      yoyByCode[code] = yoySeries(points as Point[]);
-    }
-
-    // DE_IP 等序列可能停更（DE 自 2024-03 后无数据）：as-of 查找必须带时效上限，
-    // 否则停更前的旧值会被永远当作「当前值」参与等权平均，掩盖数据停滞。
-    const G7_IP_STALE_MS = 120 * 24 * 3600 * 1000;
-    const clean: Record<string, { date: string; value: number }[]> = {};
-    for (const code of G7_IP_CODES) {
-      clean[code] = yoyByCode[code].filter(
-        (p): p is { date: string; value: number } => p.value != null && Number.isFinite(p.value),
-      );
-    }
-
-    // 聚合所有日期（allDates 升序，各序列指针单调前进）
-    const dateSet = new Set<string>();
-    for (const code of G7_IP_CODES) {
-      for (const p of yoyByCode[code]) dateSet.add(p.date);
-    }
-    const allDates = Array.from(dateSet).sort();
-    const ptr = new Map<string, number>(G7_IP_CODES.map((c) => [c, -1]));
-    const g7IpYoy: G7IpPoint[] = allDates.map((d) => {
-      const t = new Date(d).getTime();
-      const vals: number[] = [];
-      for (const code of G7_IP_CODES) {
-        const arr = clean[code];
-        let i = ptr.get(code)!;
-        while (i + 1 < arr.length && arr[i + 1].date <= d) i++;
-        ptr.set(code, i);
-        if (i < 0) continue;
-        if (t - new Date(arr[i].date).getTime() > G7_IP_STALE_MS) continue;
-        vals.push(arr[i].value);
-      }
-      if (!vals.length) return { date: d, value: null, countries: 0 };
-      const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-      return { date: d, value: +mean.toFixed(2), countries: vals.length };
-    });
-
     const result: LeadingResponse = {
       series,
       updatedAt: updatedAt || new Date().toISOString(),
       sahm,
       sahmSignal: buildSahmSignal(sahm),
-      g7IpYoy,
     };
 
     return new Response(JSON.stringify({ success: true, data: result }), {

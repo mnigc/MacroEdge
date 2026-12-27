@@ -6,6 +6,7 @@ import { LoadingSkeleton } from './ui/LoadingSkeleton'
 import { ErrorState, EmptyState } from './ui/States'
 import { ResponsiveChartBox } from './charts/ChartBox'
 import {
+  defaultZoomStart,
   barSeries,
   categoryAxis,
   chartAnimation,
@@ -26,7 +27,6 @@ import type {
   LeadingResponse,
   LeadingSeries,
   SahmSignal,
-  G7IpPoint,
 } from '../lib/core'
 
 function toPoints(series?: LeadingSeries): Point[] {
@@ -113,7 +113,7 @@ function NfciChart({ series }: { series: LeadingSeries[] }) {
       grid: chartGrid({ top: 14, bottom: 30 }),
       xAxis: categoryAxis(t, nfci.data.map((p) => p.date)),
       yAxis: valueAxis(t, { name: '指数', nameTextStyle: axisNameStyle(t.text3) }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(nfci.data.length), end: 100 })],
       series: [
         lineSeries(
           'NFCI',
@@ -144,8 +144,8 @@ function ClaimsChart({ series }: { series: LeadingSeries[] }) {
     const icsa = series.find((s) => s.code === 'ICSA')
     if (!icsa?.data.length) return null
     const dates = icsa.data.map((p) => p.date)
-    // FRED ICSA 原始口径是千人，统一换算成万人后与轴/tooltip 单位一致
-    const vals = icsa.data.map((p) => (p.value == null ? null : +(p.value / 10).toFixed(3)))
+    // FRED ICSA 原始口径是「人」（如 181000），换算成万人（18.1 万）与轴/tooltip 单位一致
+    const vals = icsa.data.map((p) => (p.value == null ? null : +(p.value / 10000).toFixed(3)))
     const ma4 = movingAverage(vals, 4)
 
     return {
@@ -158,7 +158,7 @@ function ClaimsChart({ series }: { series: LeadingSeries[] }) {
         name: '万人',
         nameTextStyle: axisNameStyle(t.text3),
       }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         barSeries('初请失业金', vals, t.series[2], {
           barMaxWidth: 2,
@@ -214,7 +214,7 @@ function ProductionChart({ series }: { series: LeadingSeries[] }) {
           formatter: '{value}%',
         },
       }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(axis.length), end: 100 })],
       series: [
         lineSeries(
           '工业产出 同比',
@@ -265,7 +265,7 @@ function PropertyChart({ series }: { series: LeadingSeries[] }) {
         valueAxis(t, { name: '千套', nameTextStyle: axisNameStyle(t.text3) }),
         rightValueAxis(t, { name: '指数', nameTextStyle: axisNameStyle(t.text3) }),
       ],
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(axis.length), end: 100 })],
       series: [
         lineSeries(
           '营建许可',
@@ -287,53 +287,6 @@ function PropertyChart({ series }: { series: LeadingSeries[] }) {
   }, [series, t])
 
   if (!option) return <EmptyState title="地产与信心数据暂无" />
-  return <ResponsiveChartBox option={option} deps={[option]} />
-}
-
-/**
- * G7 工业产出复合同比（德/日/英/加）。
- * 数据源：OECD via FRED，月频。实测 2024-03 起停止更新，作「全球景气共振代理」参考。
- */
-function G7IpChart({ points }: { points: G7IpPoint[] }) {
-  const t = useChartTheme()
-
-  const option = useMemo(() => {
-    if (!points.length) return null
-    const dates = points.map((p) => p.date)
-    return {
-      ...chartAnimation,
-      tooltip: chartTooltip(t, {
-        valueFormatter: (v: any) => (v != null ? `${Number(v).toFixed(2)}%` : '--'),
-      }),
-      grid: chartGrid({ top: 14, bottom: 30 }),
-      xAxis: categoryAxis(t, dates),
-      yAxis: valueAxis(t, {
-        name: '同比 %',
-        nameTextStyle: axisNameStyle(t.text3),
-        axisLabel: {
-          color: t.text3,
-          fontSize: 10,
-          fontFamily: t.fontMono,
-          formatter: '{value}%',
-        },
-      }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
-      series: [
-        lineSeries(
-          'G7 IP 复合同比',
-          points.map((p) => p.value),
-          t.series[2],
-          {
-            lineStyle: { width: 1.3, color: t.series[2] },
-            areaStyle: { color: t.series[2], opacity: 0.08 },
-            markLine: markLine([thresholdLine(0, t.border, '零轴')]),
-          },
-        ),
-      ],
-    }
-  }, [points, t])
-
-  if (!option) return <EmptyState title="G7 IP 数据暂无" />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -382,10 +335,10 @@ function SahmAlertCard({ signal, sahm }: { signal: SahmSignal; sahm: { date: str
 
 /* --------------------------------------------------------------------------- */
 
-const TILES: { code: LeadingCode; label: string; yoy?: boolean }[] = [
+const TILES: { code: LeadingCode; label: string; yoy?: boolean; scale?: number; unitText?: string }[] = [
   { code: 'UNRATE', label: '失业率' },
   { code: 'NFCI', label: 'NFCI 金融状况' },
-  { code: 'ICSA', label: '初请失业金' },
+  { code: 'ICSA', label: '初请失业金', scale: 1 / 10000, unitText: '万人' },
   { code: 'CAPACITY_UTIL', label: '产能利用率' },
   { code: 'INDPRO', label: '工业产出 同比', yoy: true },
   { code: 'PERMIT', label: '营建许可 同比', yoy: true },
@@ -445,9 +398,10 @@ export default function LeadingIndicatorDashboard() {
       <SahmAlertCard signal={data.sahmSignal} sahm={data.sahm ?? []} />
 
       <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {TILES.map(({ code, label, yoy }) => {
+        {TILES.map(({ code, label, yoy, scale, unitText }) => {
           const s = stats[code]
-          const shown = yoy ? s?.yoy : s?.cur
+          const raw = yoy ? s?.yoy : s?.cur
+          const shown = raw != null && scale ? raw * scale : raw
           const suffix = yoy ? '%' : s?.unit === '%' ? '%' : ''
           const isPct = yoy || s?.unit === '%'
           return (
@@ -459,9 +413,11 @@ export default function LeadingIndicatorDashboard() {
                   ? '--'
                   : isPct
                     ? `${shown >= 0 ? '+' : ''}${shown.toFixed(2)}${suffix}`
-                    : shown.toFixed(1)
+                    : unitText
+                      ? `${shown.toFixed(1)} ${unitText}`
+                      : shown.toFixed(1)
               }
-              sub={s?.unit ? `单位：${s.unit}` : undefined}
+              sub={unitText ? `单位：${unitText}（周频）` : s?.unit ? `单位：${s.unit}` : undefined}
               tone={
                 shown == null || isPct
                   ? 'neutral'
@@ -511,29 +467,6 @@ export default function LeadingIndicatorDashboard() {
         </p>
       </MacroCard>
 
-      <MacroCard
-        title="全球维度 — G7 工业产出复合同比"
-        badge={
-          data.g7IpYoy?.length ? (
-            <span className="num rounded-sm border border-line px-1.5 py-px text-2xs text-ink-2">
-              {(() => {
-                const last = [...(data.g7IpYoy ?? [])].reverse().find((p) => p.value != null)
-                if (!last || last.value == null) return '暂无'
-                const sign = last.value >= 0 ? '+' : ''
-                return `G7 ${sign}${last.value.toFixed(1)}% · ${last.countries}/4 国`
-              })()}
-            </span>
-          ) : undefined
-        }
-      >
-        <G7IpChart points={data.g7IpYoy ?? []} />
-        <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">
-          德/日/英/加四国工业产出指数 12 月同比等权平均。数据源 OECD via FRED，
-          实测 2024-03 后停止更新（vintage 滞后）—— 仅作「2024 前全球景气」背景参考，
-          不要外推到 2024 之后。当 <strong className="text-ink">G7 复合同比 &lt; 0</strong>
-          与 Sahm Rule、NFCI 三共振时，全球衰退概率显著抬升。
-        </p>
-      </MacroCard>
     </div>
   )
 }

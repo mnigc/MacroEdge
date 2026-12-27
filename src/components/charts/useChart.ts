@@ -32,7 +32,13 @@ export function useChart(option: EChartsOption | null, deps: unknown[] = []) {
       // 首次 setOption 禁用入场动画：骨架屏换成图表本身就带"又加载了一次"的观感，
       // 再叠加从左到右画线的动画，加载感翻倍。首帧直接呈现完整图表。
       // merge 语义下 animation:false 会保留，后续数据/主题更新也瞬时完成，同属预期。
-      chart.setOption(first ? { ...opt, animation: false } : opt, { replaceMerge: ['series'] })
+      // aria: ECharts 会自动为 canvas 生成无障碍描述（读屏可读的图表摘要），
+      // 调用方若显式传 aria 则以其为准。
+      const base = { aria: { enabled: true } }
+      chart.setOption(
+        first ? { ...base, ...opt, animation: false } : { ...base, ...opt },
+        { replaceMerge: ['series'] },
+      )
     } catch (e) {
       console.warn('[useChart] setOption failed:', e)
     }
@@ -107,5 +113,54 @@ export function useChart(option: EChartsOption | null, deps: unknown[] = []) {
     chartRef.current?.resize()
   }, [])
 
-  return { ref, resize }
+  /** 导出当前图表为 PNG dataURL（跟随当前主题底色，2x 清晰度） */
+  const getPng = useCallback((): string | null => {
+    const chart = chartRef.current
+    if (!chart) return null
+    try {
+      const bg = getComputedStyle(document.documentElement).backgroundColor
+      return chart.getDataURL({
+        type: 'png',
+        pixelRatio: 2,
+        backgroundColor: bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff',
+      })
+    } catch {
+      return null
+    }
+  }, [])
+
+  /**
+   * 导出当前图表数据为 CSV（带 BOM，Excel 直接打开中文不乱码）。
+   * 仅类目轴图表可用：取 xAxis.data 作为首列，各 series 的值依次成列；
+   * 无类目轴（如散点/饼图）返回 null。
+   */
+  const getCsv = useCallback((): string | null => {
+    const chart = chartRef.current
+    if (!chart) return null
+    try {
+      const opt = chart.getOption() as any
+      const xAxis = Array.isArray(opt.xAxis) ? opt.xAxis[0] : opt.xAxis
+      const cats: unknown[] = xAxis?.data ?? []
+      const series: any[] = opt.series ?? []
+      if (!cats.length || !series.length) return null
+      const esc = (v: unknown) => {
+        const s = v == null ? '' : String(v)
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+      }
+      const header = ['date', ...series.map((s, i) => s.name ?? `series${i + 1}`)]
+      const rows = cats.map((c, i) => [
+        c,
+        ...series.map((s) => {
+          const d = s.data?.[i]
+          const v = d && typeof d === 'object' ? (d as any).value : d
+          return v == null ? '' : v
+        }),
+      ])
+      return '\ufeff' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\n')
+    } catch {
+      return null
+    }
+  }, [])
+
+  return { ref, resize, getPng, getCsv }
 }

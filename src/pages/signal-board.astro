@@ -4,7 +4,6 @@ export const prerender = true
 import Layout from '../layouts/Layout.astro'
 import { PageHeader } from '../components/ui/PageHeader'
 import { SignalBoardDashboard } from '../components/signals/SignalBoardDashboard'
-import { ALL_TOPICS_LABEL } from '../content/knowledge/topics'
 
 const description =
   '宏观研究终端的决策结论层：聚合黄金价格、宏观体制、风险异常、信用利差、收益率曲线、领先指标、跨资产联动等多源信号，加权综合后给出当前资产配置倾向与依据（评分过程见宏观信号一致性页）。每日更新。'
@@ -20,11 +19,6 @@ const jsonLd = [
     alternateName: '宏观投资研究终端',
     url: siteOrigin + '/',
     inLanguage: 'zh-CN',
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: siteOrigin + '/signal-board',
-      'query-input': 'required name=search_term_string',
-    },
   },
   {
     '@context': 'https://schema.org',
@@ -68,16 +62,6 @@ const relatedSearches = {
         { href: '/analysis/inflation-anchor', label: '通胀锚定' },
         { href: '/analysis/cross-asset', label: '跨资产联动' },
         { href: '/analysis/macro-consensus', label: '信号一致性' },
-      ],
-    },
-    {
-      title: '知识图谱',
-      links: [
-        { href: '/knowledge/inflation', label: '通胀机制' },
-        { href: '/knowledge/recession', label: '衰退预警机制' },
-        { href: '/knowledge/gold', label: '黄金定价机制' },
-        { href: '/knowledge/liquidity', label: '流动性机制' },
-        { href: '/knowledge', label: ALL_TOPICS_LABEL },
       ],
     },
   ],

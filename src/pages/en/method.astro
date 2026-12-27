@@ -1,0 +1,24 @@
+---
+// English methodology (mirror of /method). Static, no DB access.
+export const prerender = true
+
+import Layout from '../../layouts/Layout.astro'
+import MethodContent from '../../components/MethodContent.astro'
+import { t } from '../../i18n'
+
+const description = t('en', 'method.meta.description')
+const breadcrumb = [
+  { label: t('en', 'nav.item.home'), href: '/en' },
+  { label: t('en', 'nav.item.method') },
+]
+---
+
+<Layout
+  title={`${t('en', 'method.title')} - MACRO EDGE`}
+  description={description}
+  canonical="/method"
+  breadcrumb={breadcrumb}
+  lang="en"
+>
+  <MethodContent lang="en" />
+</Layout>

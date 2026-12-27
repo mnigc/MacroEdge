@@ -6,6 +6,7 @@ import { LoadingSkeleton } from './ui/LoadingSkeleton'
 import { ErrorState, EmptyState } from './ui/States'
 import { ResponsiveChartBox } from './charts/ChartBox'
 import {
+  defaultZoomStart,
   barSeries,
   categoryAxis,
   chartAnimation,
@@ -133,7 +134,7 @@ function FedChart({ series }: { series: SeriesData[] }) {
         name: '万亿美元',
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
       }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries('美联储总资产', fedVals, t.series[1], {
           lineStyle: { width: 1.4, color: t.series[1] },
@@ -219,7 +220,7 @@ function NetLiquidityChart({
         name: '万亿美元',
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
       }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries('净流动性', vals, t.series[0], {
           lineStyle: { width: 1.3, color: t.series[0] },
@@ -399,8 +400,7 @@ function SofrIorbChart({ series }: { series: SeriesData[] }) {
 /**
  * 银行体系准备金水位。
  *
- * 这张图补齐了知识图谱 liquidity.json 里「准备金 → SOFR」那条此前有图无数据的
- * 传导边：准备金是银行放贷与回购的「弹药」，一旦逼近最低充裕水平（LCLoR），
+ * 准备金是银行放贷与回购的「弹药」，一旦逼近最低充裕水平（LCLoR），
  * 回购市场会突发抽紧，并立刻反映到 SOFR 上。
  */
 function ReservesChart({ series }: { series: SeriesData[] }) {
@@ -430,7 +430,7 @@ function ReservesChart({ series }: { series: SeriesData[] }) {
         name: '万亿美元',
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
       }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries('银行准备金', vals, t.series[3], {
           lineStyle: { width: 1.3, color: t.series[3] },
@@ -449,7 +449,7 @@ function ReservesChart({ series }: { series: SeriesData[] }) {
  *
  * 剪刀差 = M1同比 − M2同比。M1 是随时可花的活钱，M2 含定期等准储蓄；
  * 剪刀差转负说明资金在「躺平」而非流通，是通缩预警链条的第一环
- * （呼应知识图谱 deflation.json 的预警顺序）。
+ * 。
  */
 function MoneySupplyChart({ moneySupply }: { moneySupply: MoneySupplyPoint[] }) {
   const t = useChartTheme()
@@ -476,7 +476,7 @@ function MoneySupplyChart({ moneySupply }: { moneySupply: MoneySupplyPoint[] }) 
           formatter: '{value}%',
         },
       }),
-      dataZoom: [chartDataZoom(t, { start: 50, end: 100 })],
+      dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries(
           'M1 同比',
@@ -851,8 +851,7 @@ export default function GlobalLiquidityDashboard() {
             <MacroCard title="银行体系准备金 (Reserve Balances)">
               <ReservesChart series={data.series} />
               <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">
-                准备金是银行放贷与回购的「弹药」。这张图补齐了知识图谱里
-                「准备金 → SOFR」那条传导链：水位持续下行并逼近最低充裕水平（LCLoR）时，
+                准备金是银行放贷与回购的「弹药」：水位持续下行并逼近最低充裕水平（LCLoR）时，
                 回购市场会突发抽紧，并立刻反映到 SOFR 上。
               </p>
             </MacroCard>

@@ -665,8 +665,8 @@ export function GoldDecisionDashboard() {
             yAxisIndex: 1,
             lineStyle: { width: 1.2, color: t.series[0], type: 'dashed' },
             markLine: markLine([
-              { yAxis: 0, lineStyle: { color: t.up, type: 'dashed', width: 1 }, symbol: ['none', 'none'], label: { show: true, position: 'insideEndTop', formatter: '0%', color: t.up, fontSize: 9, fontFamily: 'monospace' } },
-              { yAxis: 1, lineStyle: { color: t.down, type: 'dashed', width: 1 }, symbol: ['none', 'none'], label: { show: true, position: 'insideEndTop', formatter: '1%', color: t.down, fontSize: 9, fontFamily: 'monospace' } },
+              { yAxis: 0, lineStyle: { color: t.up, type: 'dashed', width: 1 }, symbol: ['none', 'none'], label: { show: true, position: 'insideEndTop', formatter: '0%', color: t.up, fontSize: 9, fontFamily: t.fontMono } },
+              { yAxis: 1, lineStyle: { color: t.down, type: 'dashed', width: 1 }, symbol: ['none', 'none'], label: { show: true, position: 'insideEndTop', formatter: '1%', color: t.down, fontSize: 9, fontFamily: t.fontMono } },
             ]),
           },
         ),

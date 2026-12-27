@@ -17,7 +17,6 @@
 | 组合信号板 | `/signal-board` | 多模块信号加权综合评分 |
 | 黄金决策 | `/signals/gold` | 金价-美元相关性、双因子定价残差、央行购金、动量指标 |
 | 全球流动性 | `/indicators/global-liquidity` | 美联储/欧央行/日央行资产负债表、净流动性 |
-| 知识图谱 | `/knowledge` | 通胀/通缩/滞胀/利率知识节点 |
 
 ## 本地开发
 
@@ -33,7 +32,7 @@ npm run dev
 
 - **静态预渲染**（`prerender = true`）—— 所有页面构建期生成完整 HTML，爬虫零 JS 即可索引
 - **每页独立** `<title>` / `description` / `canonical` / Open Graph / Twitter Card
-- **JSON-LD 结构化数据** —— 知识图谱页（`Article` + `FAQPage`，可直接出"人们也问"卡片），指标 / 信号 / 分析页（`Dataset`）
+- **JSON-LD 结构化数据** —— 指标 / 信号 / 分析页（`Dataset`），总览页（`CollectionPage`），首页（`WebSite`）
 - **`/sitemap-index.xml`** + **`/rss.xml`**（构建时自动生成）
 - **`/robots.txt`**（允许 Baiduspider / 360 / 搜狗 / 神马 / 字节 / GPTBot / Claude 等）
 

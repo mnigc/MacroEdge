@@ -63,7 +63,6 @@ sync/
 | `analysis_gold_correlation` | 黄金定价残差 | `gold/correlation` |
 
 > 组合信号板 `/signal-board` 不单独同步数据，它直接聚合上面各模块的 API。
-> 知识图谱 `/knowledge` 使用仓库内的静态 JSON，无需同步。
 
 ### 1.1 执行顺序：预计算必须在取数之后
 

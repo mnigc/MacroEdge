@@ -1,28 +1,41 @@
 /* =============================================================================
  * 设计令牌 — MACRO EDGE 唯一色值来源
  *
- * 「纸面主题」：米白纸底 + 暖墨文字 + 太阳橙强调，编辑排版气质（对标
- * timehrz 式数据叙事），是全站唯一主题——不再有 dark/light 双档切换。
+ * 双主题，均沿用「暖墨编辑风」气质：
+ *   - light（纸面）：米白纸底 + 暖墨文字 + 太阳橙强调（默认纸面质感）
+ *   - dark（夜墨）：暖炭黑底 + 米白文字 + 提亮太阳橙；色板与 <em-stations>
+ *     的深色档协调，html[data-theme] 变化时跨站组件自动跟随。
+ * 默认偏好 'auto'（跟随系统），由 Layout.astro 的防闪烁脚本写入 data-theme。
  *
  * 1. 颜色一律以 "R G B" 三元组声明，供 Tailwind 用
  *    rgb(var(--c-xxx) / <alpha-value>) 消费，从而支持 bg-surface/60 这类透明度修饰符。
- * 2. 涨跌语义为 A 股口径：红涨绿跌（--c-up 红 / --c-down 绿），
- *    与知识区各模拟器舞台（sim-primitives 的 UP/DOWN）同向。
+ * 2. 涨跌语义为国际口径：绿涨红跌（--c-up 绿 / --c-down 红）。
  * 3. ECharts 无法读 CSS 变量，改由 ui/theme.tsx 在运行时用 getComputedStyle 读取；
- *    若改这里的 --c-* 值，必须同步 ui/theme.tsx 的 SSR_SEED。
- * 4. html[data-theme] 固定为 'light'（Layout.astro 写入）：graph.ts / MoneyFlowCanvas
- *    靠它取浅档色，知识图谱推演舞台（.kn-stage / .sf-*）自带锁深色、不受本文件影响。
+ *    若改 light 档的 --c-* 值，必须同步 ui/theme.tsx 的 SSR_SEED（仅供 SSR 首帧）。
+ * 4. useThemeMode / useChartTheme 监听 html[data-theme] 并自动重读 CSS 变量，
+ *    因此图表与跨站组件随主题切换同步变色，无需在组件里另写深色分支。
  * ============================================================================= */
 
-:root {
+:root,
+html[data-theme='light'] {
   color-scheme: light;
 
   /* --- 字体 ---------------------------------------------------------------- */
-  /* 保持终端时期的字族不变（字体不动是既定拍板），纸面气质由颜色与排版承担 */
+  /* 保持终端时期的字族不变（字体不动是既定拍板），纸面气质由颜色与排版承担。
+   * 中文一律走无衬线（PingFang / 微软雅黑 / 思源黑体），绝不能让 Windows 落到
+   * 系统默认的 monospace 映射（新宋体）上——--font-mono 里必须在 generic
+   * monospace 之前显式列出中文无衬线兜底，否则 font-mono 里的汉字会变宋体。 */
+  /* 注意：这里不套 var() 变量（--font-cjk-sans 之类）——theme.tsx 的 readFonts()
+   * 用 getComputedStyle 读 --font-sans / --font-mono 原文交给 ECharts canvas，
+   * 自定义属性里的 var() 不会被展开，canvas 拿到含 var() 的字体串会失效。
+   * 中文无衬线兜底必须逐个写死在两条字体栈里。 */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Source Han Sans SC', 'WenQuanYi Micro Hei', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, 'Fira Code', Menlo,
-    Consolas, 'Liberation Mono', 'Courier New', monospace;
+    Consolas, 'Liberation Mono', 'Courier New', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC',
+    'WenQuanYi Micro Hei', sans-serif;
 
   /* --- 表面：暖米白纸面，层级靠极小的明度差 + 发丝线，不靠阴影 -------------- */
   --c-bg: 247 244 238; /* #F7F4EE 应用底色（暖米白纸） */
@@ -40,9 +53,9 @@
   --c-text-2: 74 69 59; /* #4A453B   8.6:1 */
   --c-text-3: 110 104 92; /* #6E685C   5.0:1 */
 
-  /* --- 语义色：A股红涨绿跌（up 红 / down 绿），纸面上取偏沉的暖红与苔绿 ----- */
-  --c-up: 188 58 23; /* #BC3A17   5.1:1 */
-  --c-down: 23 119 72; /* #177748   5.1:1 */
+  /* --- 语义色：绿涨红跌（国际口径：up 绿 / down 红），纸面上取偏沉的苔绿与暖红 ----- */
+  --c-up: 23 119 72; /* #177748 上涨 / 偏多 / 正常（5.1:1） */
+  --c-down: 188 58 23; /* #BC3A17 下跌 / 偏空 / 风险（5.1:1） */
 
   /* --- 功能色：仅用于交互态与告警，不参与数据语义 ------------------------- */
   --c-accent: 214 68 14; /* #D6440E 太阳橙红（品牌强调，UI 件 3:1 档） */
@@ -57,29 +70,6 @@
   --c-chart-4: 109 90 168; /* #6D5AA8 青莲 */
   --c-chart-5: 70 126 136; /* #467E88 青矾 */
   --c-chart-6: 122 138 58; /* #7A8A3A 橄榄 */
-
-  /* --- 知识图谱节点类型色（DOM 静态图例用；ReactFlow SVG 侧用
-         components/knowledge/graph.ts 的调色板，色值需与其 light 档同步）------ */
-  --kn-driver: #b45309;
-  --kn-signal: #0e7490;
-  --kn-response: #1d4ed8;
-  --kn-asset: #b91c1c;
-  --kn-market: #6d28d9;
-  --kn-regime: #047857;
-  --kn-structural: #475569;
-  --kn-case: #a21caf;
-  --kn-cross: #c2410c;
-
-  /* --- 资金地图分区色（唯一色值来源：DOM 图例与 canvas 侧都读这组变量，
-         canvas 侧在运行时用 getComputedStyle 解析，见 MoneyFlowCanvas）--------
-         纸底取 700 档深色，与纸面编辑风同源 */
-  --mm-bank: #0e7490;
-  --mm-real: #b45309;
-  --mm-gov: #6d28d9;
-  --mm-fin: #1d4ed8;
-  --mm-asset: #047857;
-  --mm-cross: #be123c;
-  --mm-flow: #b45309; /* 流动粒子的「钱」色，刻意比实体经济的琥珀更浅的语义不变，纸底用同一琥珀深档 */
 
   /* --- 布局 ---------------------------------------------------------------- */
   --topbar-height: 56px;
@@ -99,4 +89,43 @@
   --z-drawer: 60;
   --z-tooltip: 400;
   --z-loader: 9999;
+}
+
+/* 夜墨档：保持同一套暖色相与层级关系，仅翻转明度并提高强调色亮度以过 WCAG AA */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* --- 表面：暖炭黑，层级靠极小明度差 + 发丝线 --- */
+  --c-bg: 17 19 16; /* #111310 */
+  --c-surface: 24 27 23; /* #181B17 */
+  --c-surface-2: 31 35 30; /* #1F231E */
+  --c-surface-3: 40 45 39; /* #282D27 */
+  --c-surface-elev: 26 29 25; /* #1A1D19 略微浮起的主视觉卡 */
+
+  /* --- 描边 --- */
+  --c-border: 54 59 51; /* #363B33 */
+  --c-border-strong: 78 85 74; /* #4E554A */
+
+  /* --- 文本：暖白，对 --c-bg 均过 AA --- */
+  --c-text: 242 239 231; /* #F2EFE7 */
+  --c-text-2: 201 196 184; /* #C9C4B8 */
+  --c-text-3: 150 145 133; /* #969185 */
+
+  /* --- 语义色：绿涨红跌（暗底提亮） --- */
+  --c-up: 77 194 133; /* #4DC285 */
+  --c-down: 240 106 75; /* #F06A4B */
+
+  /* --- 功能色 --- */
+  --c-accent: 242 122 67; /* #F27A43 太阳橙 */
+  --c-accent-hover: 255 150 96; /* #FF9660 */
+  --c-warn: 224 160 64; /* #E0A040 */
+  --c-info: 95 184 212; /* #5FB8D4 */
+
+  /* --- 图表系列色板：与纸面档同色相，暗底提亮 --- */
+  --c-chart-1: 240 108 76; /* 朱红 */
+  --c-chart-2: 112 164 240; /* 群青 */
+  --c-chart-3: 236 178 62; /* 藤黄 */
+  --c-chart-4: 166 143 232; /* 青莲 */
+  --c-chart-5: 104 190 198; /* 青砚 */
+  --c-chart-6: 166 190 102; /* 橄榄 */
 }

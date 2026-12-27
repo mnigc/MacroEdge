@@ -1,0 +1,46 @@
+---
+// 404 页：中文、带站内主要入口，避免落到 Astro 默认的英文无样式错误页。
+// 不读库、不依赖同步任务；noindex 防止被搜索引擎收录。
+import Layout from '../layouts/Layout.astro'
+import { PageHeader } from '../components/ui/PageHeader'
+
+const links = [
+  { href: '/signal-board', label: '组合信号板', desc: '多源信号加权后的当前配置倾向' },
+  { href: '/indicators/global-liquidity', label: '全球流动性', desc: '美联储资产负债表 / 净流动性 / 准备金' },
+  { href: '/indicators/cpi', label: 'CPI 通胀', desc: 'CPI / 核心 CPI / PCE / PPI' },
+  { href: '/indicators/leading', label: '领先指标 · 衰退预警', desc: 'Sahm Rule / NFCI / 初请失业金' },
+  { href: '/analysis/yield-curve', label: '收益率曲线', desc: '10Y-2Y 利差与 Nelson-Siegel 三因子' },
+  { href: '/changelog', label: '更新日志', desc: '指标增删、口径调整与数据修复记录' },
+  { href: '/weekly', label: '每周摘要', desc: '一周结论聚合视图' },
+  { href: '/', label: '首页导读', desc: '先看状态，再谈资产' },
+]
+---
+
+<Layout
+  title="页面未找到 (404) - MACRO EDGE"
+  description="你访问的页面不存在或已移动。这里是 MACRO EDGE 宏观投资研究终端的站内导航入口。"
+  noindex
+>
+  <div class="animate-enter">
+    <PageHeader title="404 · 页面未找到" subtitle="你访问的地址不存在或已移动，下面是最常去的几个入口" />
+
+    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        links.map((l) => (
+          <a
+            href={l.href}
+            class="group flex flex-col rounded-lg border border-line bg-surface p-3.5 transition-colors duration-1 ease-terminal hover:border-line-strong hover:bg-surface-2"
+          >
+            <span class="text-md font-semibold text-ink group-hover:text-accent-hover">{l.label}</span>
+            <span class="mt-1 text-2xs leading-relaxed text-ink-3">{l.desc}</span>
+          </a>
+        ))
+      }
+    </div>
+
+    <p class="mt-4 text-xs leading-relaxed text-ink-3">
+      如果你是通过站内链接来到这里的，说明该链接已失效；可以从上方入口重新进入，或回到
+      <a href="/" class="text-info hover:text-accent-hover">首页</a> 查看完整导读。
+    </p>
+  </div>
+</Layout>

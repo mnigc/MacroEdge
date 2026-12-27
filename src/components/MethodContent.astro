@@ -1,0 +1,91 @@
+---
+// 方法说明正文（中英共用）：数据来源、11 个计算口径、局限与边界。
+import { PageHeader } from './ui/PageHeader'
+import { DICTIONARIES, localizedPath, t, type Lang } from '../i18n'
+
+interface Props {
+  lang?: Lang
+}
+const { lang = 'zh' } = Astro.props
+
+const keysFor = (prefix: string) =>
+  Object.keys(DICTIONARIES[lang])
+    .filter((k) => k.startsWith(prefix))
+    .sort()
+    .map((k) => t(lang, k))
+
+const sources = [
+  { name: 'FRED', items: t(lang, 'method.sources.fred') },
+  { name: 'Yahoo Finance', items: t(lang, 'method.sources.yahoo') },
+  { name: 'gold-api.com', items: t(lang, 'method.sources.goldapi') },
+]
+
+const methodIds = [
+  'liquidity', 'consensus', 'regime', 'gold', 'curve-credit', 'cpi',
+  'commodities', 'leading', 'inflation-anchor', 'cross-asset', 'nowcast',
+]
+const methods = methodIds.map((id) => ({
+  id,
+  title: t(lang, `method.${id}.title`),
+  lead: t(lang, `method.${id}.lead`),
+  body: keysFor(`method.${id}.body.`),
+  formula: DICTIONARIES[lang][`method.${id}.formula`]
+    ? t(lang, `method.${id}.formula`)
+    : null,
+}))
+const limits = keysFor('method.limits.')
+---
+
+<div class="animate-enter">
+  <PageHeader
+    title={t(lang, 'method.title')}
+    subtitle={t(lang, 'method.subtitle')}
+  />
+
+  <div class="flex flex-col gap-4">
+    <section class="rounded-lg border border-line bg-surface p-4">
+      <h2 class="font-mono text-2xs uppercase tracking-wider text-ink-3">{t(lang, 'method.sources.title')}</h2>
+      <dl class="mt-3 divide-y divide-line">
+        {sources.map((s) => (
+          <div class="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:gap-4">
+            <dt class="w-32 shrink-0 text-base font-medium text-ink">{s.name}</dt>
+            <dd class="text-xs leading-relaxed text-ink-2">{s.items}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-ink-3">
+        {t(lang, 'method.sources.note')}
+      </p>
+    </section>
+
+    {methods.map((m) => (
+      <section id={m.id} class="rounded-lg border border-line bg-surface p-4">
+        <h2 class="text-md font-semibold text-ink">{m.title}</h2>
+        <p class="mt-1 text-xs text-ink-3">{m.lead}</p>
+        {m.formula && (
+          <pre class="mt-3 overflow-x-auto rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-xs text-ink">{m.formula}</pre>
+        )}
+        <div class="mt-3 flex flex-col gap-2">
+          {m.body.map((p) => <p class="text-xs leading-relaxed text-ink-2">{p}</p>)}
+        </div>
+      </section>
+    ))}
+
+    <section class="rounded-lg border border-line bg-surface p-4">
+      <h2 class="font-mono text-2xs uppercase tracking-wider text-ink-3">{t(lang, 'method.limits.title')}</h2>
+      <ul class="mt-3 list-disc space-y-1 pl-5 text-xs leading-relaxed text-ink-2">
+        {limits.map((l) => <li>{l}</li>)}
+      </ul>
+      <p class="mt-3 border-t border-line pt-3 text-xs text-ink-3">
+        {t(lang, 'method.footer.back')}
+        <a href={localizedPath('/', lang)} class="text-info hover:text-accent-hover">{t(lang, 'method.footer.homeLink')}</a>
+        ·
+        <a href="/signal-board" class="text-info hover:text-accent-hover">{t(lang, 'method.footer.signalLink')}</a>
+        ·
+        <a href="/changelog" class="text-info hover:text-accent-hover">{t(lang, 'method.footer.changelogLink')}</a>
+        ·
+        <a href={lang === 'en' ? 'https://soulcreator.cn/en/data/macroedge/' : 'https://soulcreator.cn/zh/data/macroedge/'} target="_blank" rel="noopener" class="text-info hover:text-accent-hover">{t(lang, 'method.footer.introLink')}</a>
+      </p>
+    </section>
+  </div>
+</div>

@@ -141,7 +141,6 @@ INDICATORS = {
                                           source="fred", series="JPNASSETS"),
 
     # ── 货币市场与准备金（FRED，补齐「准备金 → SOFR」传导链）──
-    # 知识图谱 liquidity.json 里 reserves 节点早已画出这条边，但数据层此前没有对应指标。
     ("IORB", "GLOBAL"): dict(zh="准备金余额利率", en="Interest on Reserve Balances",
                              cat="全球流动性", sub="政策利率",
                              unit="%", freq="daily", source="fred", series="IORB"),
@@ -173,30 +172,13 @@ INDICATORS = {
                                          cat="大宗商品", sub="综合指数", unit="指数(2016=100)",
                                          freq="monthly", source="fred", series="PALLFNFINDEXM"),
 
-    # ── 全球工业产出（G7 成员，OECD via FRED）──
-    # 实测 vintage 2024-03 起停止更新（OECD 数据源在 FRED 镜像滞后），
-    # 但历史回填可用，作为「2024 前全球景气」背景参考。UI 顶部明确标注口径。
-    ("DE_IP", "GLOBAL"): dict(zh="德国工业产出", en="Germany IP", cat="全球工业", sub="G7",
-                               unit="指数(2015=100)", freq="monthly", source="fred",
-                               series="DEUPROINDMISMEI"),
-    ("JP_IP", "GLOBAL"): dict(zh="日本工业产出", en="Japan IP", cat="全球工业", sub="G7",
-                               unit="指数(2015=100)", freq="monthly", source="fred",
-                               series="JPNPROINDMISMEI"),
-    ("GB_IP", "GLOBAL"): dict(zh="英国工业产出", en="UK IP", cat="全球工业", sub="G7",
-                               unit="指数(2015=100)", freq="monthly", source="fred",
-                               series="GBRPROINDMISMEI"),
-    ("CA_IP", "GLOBAL"): dict(zh="加拿大工业产出", en="Canada IP", cat="全球工业", sub="G7",
-                               unit="指数(2015=100)", freq="monthly", source="fred",
-                               series="CANPROINDMISMEI"),
-
-    # ── 领先指标（FRED）──
     # 注：ISM 制造业 PMI（FRED: NAPM）已下架，实测返回 HTTP 400，故不纳入。
     # 替代方案用硬数据：核心资本品订单（NEWORDER）+ 产能利用率（TCU）+ 工业产出（INDPRO）。
     ("NFCI", "US"): dict(zh="芝加哥联储金融状况指数", en="Chicago Fed NFCI", cat="金融状况",
                          sub="压力指数", unit="指数", freq="weekly", source="fred",
                          series="NFCI"),
     ("ICSA", "US"): dict(zh="初请失业金人数", en="Initial Claims", cat="经济数据", sub="就业",
-                         unit="千人", freq="weekly", source="fred", series="ICSA"),
+                         unit="人", freq="weekly", source="fred", series="ICSA"),
     ("UNRATE", "US"): dict(zh="失业率", en="Unemployment Rate", cat="经济数据", sub="就业",
                            unit="%", freq="monthly", source="fred", series="UNRATE"),
     ("PAYEMS", "US"): dict(zh="非农就业总数", en="All Employees Total Nonfarm", cat="经济数据",
@@ -346,6 +328,9 @@ def fetch_fred(series_id, start_date=DEFAULT_START):
         return resp
 
     r = with_retry(_get_with_status, timeout=30, max_retry=3)
+    # 日期上界：FRED 个别序列（如 IORB）会带出未来日期的观测，直接入库会把
+    # 「数据截至」推到未来并污染前端的新鲜度判断。只接受 ≤ 今天的观测。
+    today = date.today().isoformat()
     rows = []
     for o in (r.json() or {}).get("observations", []):
         raw = str(o.get("value", "")).strip()
@@ -357,7 +342,11 @@ def fetch_fred(series_id, start_date=DEFAULT_START):
         d = o.get("date")
         if not d:
             continue
-        rows.append((str(d)[:10], float(v)))
+        d = str(d)[:10]
+        if d > today:
+            log.warning("FRED %s 跳过未来日期观测: %s", series_id, d)
+            continue
+        rows.append((d, float(v)))
     log.info("FRED %s -> %d 条", series_id, len(rows))
     return rows
 

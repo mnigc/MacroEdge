@@ -17,7 +17,7 @@ const EDGE_TTL_SECONDS = 1800
 const BROWSER_TTL_SECONDS = 300
 const BROWSER_SWR_SECONDS = 600
 
-/** /weekly 是唯一的 DB 查询 SSR 页；/api/v1/* 全部查库。首页只是 302，无需缓存。 */
+/** /weekly 是唯一的 DB 查询 SSR 页；/api/v1/* 全部查库。首页已是静态导读页（prerender），无需缓存。 */
 export function isEdgeCacheable(url: URL): boolean {
   return (
     url.pathname === '/weekly' ||

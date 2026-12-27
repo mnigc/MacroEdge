@@ -15,8 +15,9 @@ export function LoadingSkeleton({
   height,
   label = '加载中',
 }: Props) {
-  const skeleton = (w: string, h: number, extra = '') => (
+  const skeleton = (w: string, h: number, extra = '', key?: string | number) => (
     <div
+      key={key}
       className={`skeleton rounded-md ${extra}`}
       style={{ width: w, height: `${h}px` }}
     />
@@ -54,7 +55,7 @@ export function LoadingSkeleton({
         <div className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface p-3.5">
           {skeleton('40%', 14)}
           {Array.from({ length: rows }).map((_, i) =>
-            skeleton(ROW_WIDTHS[(i + 1) % ROW_WIDTHS.length], 12),
+            skeleton(ROW_WIDTHS[(i + 1) % ROW_WIDTHS.length], 12, '', i),
           )}
           {height ? skeleton('100%', height, 'mt-1') : null}
         </div>

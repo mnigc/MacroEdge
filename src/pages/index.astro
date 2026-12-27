@@ -1,54 +1,13 @@
 ---
-// 首页 · 导读：第一次来的人先知道这是什么、按什么顺序读，再进信号板。
-// 原来这里直接 302 到 /signal-board，外行打开就是一堆图表；现在首页是一页静态导读，
-// 不读库、不依赖同步任务，构建期即可生成。
+// 首页 · 导读（中文）：第一次来的人先知道这是什么、按什么顺序读，再进信号板。
+// 保持构建期静态生成（不读库）；首屏状态面板由客户端拉取轻量 API 填充。
 export const prerender = true
 
 import Layout from '../layouts/Layout.astro'
+import HomeContent from '../components/HomeContent.astro'
+import { t } from '../i18n'
 
-const description =
-  'MACRO EDGE 是「经济说明书」的宏观投资研究终端：把分散的宏观指标收成一个可复用的判断框架——宏观体制、全球流动性、信用压力与跨资产联动。数据来自 FRED、Yahoo Finance 与 gold-api，每交易日自动同步，仅供研究参考。'
-
-const steps = [
-  {
-    no: '01',
-    title: '先看结论',
-    desc: '一张板看完当下状态：组合信号板把黄金、流动性、宏观体制、信用与曲线等多路信号加权成一个 0–100 的综合分，给出当前的配置倾向与依据。',
-    links: [
-      { href: '/signal-board', label: '组合信号板 →' },
-      { href: '/weekly', label: '每周摘要 →' },
-    ],
-  },
-  {
-    no: '02',
-    title: '再看驱动',
-    desc: '结论背后的三股力量：全球流动性（净流动性）、宏观体制（增长 × 通胀）、信用压力（利差与融资条件）。先定体制，再看水龙头，最后才谈资产。',
-    links: [
-      { href: '/indicators/global-liquidity', label: '全球流动性 →' },
-      { href: '/signals/regime', label: '宏观体制 →' },
-      { href: '/analysis/credit-stress', label: '信用压力 →' },
-    ],
-  },
-  {
-    no: '03',
-    title: '最后看单资产',
-    desc: '把框架落到具体标的上：黄金贵不贵、收益率曲线倒挂没有、通胀预期锚没锚住、资产之间是互相印证还是背离。',
-    links: [
-      { href: '/signals/gold', label: '黄金决策 →' },
-      { href: '/analysis/yield-curve', label: '收益率曲线 →' },
-      { href: '/analysis/inflation-anchor', label: '通胀预期 →' },
-      { href: '/analysis/cross-asset', label: '跨资产联动 →' },
-      { href: '/analysis/macro-consensus', label: '宏观一致性 →' },
-    ],
-  },
-]
-
-const facts = [
-  { k: '数据来源', v: 'FRED · Yahoo Finance · gold-api · 公开统计渠道' },
-  { k: '更新频率', v: '每交易日自动同步（GitHub Actions），页面读最新快照' },
-  { k: '覆盖范围', v: '美国 / 中国宏观 · 全球流动性 · 利率与信用 · 贵金属 · 跨资产' },
-  { k: '口径原则', v: '每个数字标注来源与截至日期；取不到就留空，不补数、不编造' },
-]
+const description = t('zh', 'home.meta.description')
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -62,91 +21,8 @@ const jsonLd = {
 }
 ---
 
-<Layout title="MACRO EDGE · 宏观投资研究终端 — 经济说明书" description={description} canonical="/" jsonLd={jsonLd} stationBar={false}>
-  <div class="animate-enter flex flex-col gap-5">
-    <header class="rounded-lg border border-line bg-surface-elev p-5">
-      <p class="font-mono text-2xs uppercase tracking-wider text-accent">经济说明书 · 专业站</p>
-      <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">先看状态，再谈资产</h1>
-      <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-2">
-        MACRO EDGE 是「经济说明书」的宏观研究终端：把分散的宏观指标收进一个可复用的判断框架——先定体制，再看流动性，最后落到资产。这里输出的是状态判断，不是买卖信号。
-      </p>
-      <div class="mt-4 flex flex-wrap items-center gap-2">
-        <a
-          href="/signal-board"
-          class="inline-flex items-center rounded-md bg-ink px-3.5 py-2 text-base font-medium text-surface-elev transition-colors duration-1 ease-terminal hover:bg-accent-hover hover:text-white"
-        >
-          打开组合信号板
-        </a>
-        <a
-          href="/method"
-          class="inline-flex items-center rounded-md border border-line bg-surface px-3.5 py-2 text-base font-medium text-ink-2 transition-colors duration-1 ease-terminal hover:border-line-strong hover:text-ink"
-        >
-          先看方法说明
-        </a>
-        <a
-          href="https://soulcreator.cn/zh/"
-          target="_blank"
-          rel="noopener"
-          class="ml-auto text-xs text-ink-3 transition-colors duration-1 hover:text-ink"
-        >
-          ← 返回 经济说明书
-        </a>
-      </div>
-    </header>
-
-    <section aria-labelledby="how-to-read">
-      <h2 id="how-to-read" class="font-mono text-2xs uppercase tracking-wider text-ink-3">怎么读 · 三步</h2>
-      <div class="mt-2 grid gap-3 md:grid-cols-3">
-        {steps.map((s) => (
-          <article class="flex flex-col rounded-lg border border-line bg-surface p-4">
-            <span class="font-mono text-2xs tracking-wider text-accent">{s.no}</span>
-            <h3 class="mt-1 text-md font-semibold text-ink">{s.title}</h3>
-            <p class="mt-1.5 flex-1 text-xs leading-relaxed text-ink-2">{s.desc}</p>
-            <div class="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2.5">
-              {s.links.map((l) => (
-                <a href={l.href} class="text-xs text-info transition-colors duration-1 hover:text-accent-hover">
-                  {l.label}
-                </a>
-              ))}
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
-
-    <section aria-labelledby="data-facts">
-      <h2 id="data-facts" class="font-mono text-2xs uppercase tracking-wider text-ink-3">数据与方法</h2>
-      <dl class="mt-2 grid gap-x-8 gap-y-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2">
-        {facts.map((f) => (
-          <div class="flex gap-3">
-            <dt class="w-16 shrink-0 pt-0.5 font-mono text-2xs uppercase tracking-wider text-ink-3">{f.k}</dt>
-            <dd class="text-xs leading-relaxed text-ink-2">{f.v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-
-    <section aria-labelledby="boundary" class="rounded-lg border border-line bg-surface p-4">
-      <h2 id="boundary" class="font-mono text-2xs uppercase tracking-wider text-ink-3">使用边界</h2>
-      <p class="mt-2 text-xs leading-relaxed text-ink-2">
-        本站是个人研究工具，不构成投资建议，不提供账户、订阅或荐股服务，也不承诺任何收益。所有结论都可以在
-        <a href="/method" class="text-info hover:text-accent-hover">方法说明</a>
-        里查到口径与局限；每个图表都标注数据来源与截至日期，取不到数就留空。
-      </p>
-      <p class="mt-2 text-xs text-ink-3">
-        关注每日数据发布：
-        <a href="https://t.me/daily_econ_data" target="_blank" rel="noopener" class="text-info hover:text-accent-hover">Telegram · 每日宏观经济数据</a>
-      </p>
-    </section>
-
-    <section aria-label="专业站矩阵" class="rounded-lg border border-line bg-surface p-4">
-      <em-stations current="macroedge" lang="zh" mode="grid">
-        <nav aria-label="同属经济说明书的专业站" class="flex flex-wrap gap-3 text-xs">
-          <a href="https://soulcreator.cn/zh/data/" target="_blank" rel="noopener">主站 · 数据研究</a>
-          <a href="https://macroinvest.soulcreator.cn" target="_blank" rel="noopener">个人投资平台 · MacroInvest</a>
-          <a href="https://soulcreator.cn/zh/data/a-share-terminal/" target="_blank" rel="noopener">A 股短线终端</a>
-        </nav>
-      </em-stations>
-    </section>
+<Layout title={t('zh', 'home.title')} description={description} canonical="/" jsonLd={jsonLd} lang="zh" stationBar={false}>
+  <div class="animate-enter">
+    <HomeContent lang="zh" />
   </div>
 </Layout>

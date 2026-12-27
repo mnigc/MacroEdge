@@ -4,7 +4,7 @@ export interface Indicator {
   code: string
   name_zh: string
   name_en?: string
-  region: 'US' | 'CN' | 'GLOBAL'
+  region: 'US' | 'GLOBAL'
   category: string
   sub_category?: string
   unit: string
@@ -330,10 +330,6 @@ export type LeadingCode =
   | 'PERMIT'
   | 'CORE_CAPEX_ORDERS'
   | 'CONSUMER_SENT'
-  | 'DE_IP'
-  | 'JP_IP'
-  | 'GB_IP'
-  | 'CA_IP'
 
 export interface LeadingSeries {
   code: LeadingCode
@@ -342,14 +338,6 @@ export interface LeadingSeries {
   unit: string
   frequency: string
   data: { date: string; value: number | null }[]
-}
-
-/** G7（德/日/英/加）工业产出 12 月同比等权平均：全球景气共振代理 */
-export interface G7IpPoint {
-  date: string
-  value: number | null
-  /** 该月参与平均的国家数（1-4） */
-  countries: number
 }
 
 /** Sahm Rule 判定结果 */
@@ -366,8 +354,6 @@ export interface LeadingResponse {
   /** Sahm Rule：失业率 3 月均线 − 过去 12 个月该均线最低值 */
   sahm: { date: string; value: number | null }[]
   sahmSignal: SahmSignal
-  /** G7 IP 12 月同比等权平均（德国/日本/英国/加拿大） */
-  g7IpYoy?: G7IpPoint[]
 }
 
 // ── Nowcast ──
@@ -381,24 +367,5 @@ export interface NowcastSeries {
 export interface NowcastResponse {
   gdpNow: { date: string; value: number | null }[]
   nyFed: { date: string; value: number | null }[]
-  updatedAt: string
-}
-
-// ── 信贷脉冲 ──
-export interface CreditPulsePoint {
-  reportDate: string
-  tsfStock: number | null
-  tsfIncrement: number | null
-  nominalGdp: number | null
-  creditPulse: number | null
-  mediumLongLoanEnt: number | null
-  mediumLongLoanHh: number | null
-  shadowBanking: number | null
-}
-
-export interface CreditPulseResponse {
-  points: CreditPulsePoint[]
-  csi300History: { date: string; value: number | null }[]
-  usCreditPulse: { date: string; value: number | null }[]
   updatedAt: string
 }

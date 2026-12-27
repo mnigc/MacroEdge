@@ -44,8 +44,10 @@ type Triplets = Record<TripletKey, string> & { series: string[] }
  */
 /** SSR 阶段的字体兜底（与 tokens.css 的 --font-* 保持一致） */
 const SSR_FONTS = {
-  sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif",
-  mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+  sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+  // 与 tokens.css 的 --font-mono 同构：mono 之后、generic 之前必须带中文无衬线兜底，
+  // 否则 canvas 里的汉字会按 monospace 回落到宋体
+  mono: "ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Microsoft YaHei', sans-serif",
 }
 
 const SSR_SEED: Triplets = {
@@ -58,8 +60,8 @@ const SSR_SEED: Triplets = {
   text: '32 29 24',
   text2: '74 69 59',
   text3: '110 104 92',
-  up: '188 58 23',
-  down: '23 119 72',
+  up: '23 119 72',
+  down: '188 58 23',
   accent: '214 68 14',
   accentHover: '178 52 6',
   warn: '176 87 9',

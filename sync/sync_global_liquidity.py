@@ -5,9 +5,8 @@
 页面展示美联储 / 欧央行 / 日央行资产负债表、美元流动性工具，
 以及货币市场利率底（IORB）、银行准备金、M1/M2 货币供应，共 10 条 FRED 序列。
 
-IORB 与 BANK_RESERVES 补齐了知识图谱 liquidity.json 中「准备金 → SOFR」
-这条此前有图无数据的传导边；SOFR-IORB 利差与 M1-M2 剪刀差由 API 层派生，
-不在此入库。
+IORB 与 BANK_RESERVES 用于跟踪「准备金 → SOFR」的回购市场传导；
+SOFR-IORB 利差与 M1-M2 剪刀差由 API 层派生，不在此入库。
 
 数据源: FRED
 写入表: indicators, indicator_data, data_sync_logs

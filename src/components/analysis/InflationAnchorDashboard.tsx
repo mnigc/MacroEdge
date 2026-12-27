@@ -7,6 +7,7 @@ import { EmptyState, ErrorState } from '../ui/States'
 import { MacroCard } from '../ui/MacroCard'
 import { StatTile } from '../ui/StatTile'
 import { DataTable } from '../ui/DataTable'
+import { ANCHOR_CN, DIRECTION_CN, cn } from '../../lib/labels'
 import {
   categoryAxis, chartAnimation, chartDataZoom, chartGrid, chartLegend,
   chartTooltip, lineSeries, valueAxis, markLine, thresholdLine, defaultZoomStart,
@@ -205,10 +206,10 @@ export default function InflationAnchorDashboard() {
           <StatTile label="1Y 分位" value={pct(a.percentile1y)} sub={a.percentile5y != null ? `5Y 分位 ${a.percentile5y.toFixed(0)}%` : undefined} />
           <StatTile label="5Y5Y 远期" value={data.termStructure.fwd5y5y != null ? `${data.termStructure.fwd5y5y.toFixed(2)}%` : '--'} sub="2×10Y − 5Y 换算" />
           <StatTile label="5Y-10Y 斜率" value={pp(data.termStructure.slope5y10y)} sub={`近1M ${pp(data.momentum.chg1m)}pp`} tone={data.termStructure.slope5y10y != null && data.termStructure.slope5y10y >= 0 ? 'warn' : 'info'} />
-          <StatTile label="状态" value={a.anchorStatus.toUpperCase()} sub={data.updatedAt} tone={statusTone} />
+          <StatTile label="状态" value={cn(ANCHOR_CN, a.anchorStatus)} sub={data.updatedAt} tone={statusTone} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-3">
-          <span className={`font-semibold uppercase ${dirTone === 'up' ? 'text-up' : dirTone === 'down' ? 'text-down' : ''}`}>{data.signal.direction}</span>
+          <span className={`font-semibold ${dirTone === 'up' ? 'text-up' : dirTone === 'down' ? 'text-down' : ''}`}>{cn(DIRECTION_CN, data.signal.direction)}</span>
           <span>置信度 {data.signal.confidence}%</span>
           <span>{a.anchorDesc}</span>
           {data.inflationGap.currentGap != null && (

@@ -1,0 +1,84 @@
+---
+// 指标总览：四个指标页的入口 + 最新关键读数（客户端并行拉接口，单模块失败不影响其余）。
+export const prerender = true
+
+import Layout from '../../layouts/Layout.astro'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { IndicatorsOverview } from '../../components/IndicatorsOverview'
+
+const title = '宏观指标总览 · 流动性 / 大宗商品 / CPI / 领先指标 - MACRO EDGE'
+const description =
+  'MACRO EDGE 宏观指标总览：全球流动性（净流动性、准备金、SOFR−IORB）、大宗商品（WTI、布伦特、天然气、铜、铁矿石、金油比）、CPI 通胀（CPI / 核心 CPI / PCE / PPI）与领先指标（Sahm Rule、NFCI、初请失业金）的最新关键读数。'
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: '宏观指标总览',
+  description,
+  inLanguage: 'zh-CN',
+  hasPart: [
+    { '@type': 'WebPage', name: '全球流动性', url: '/indicators/global-liquidity' },
+    { '@type': 'WebPage', name: '大宗商品', url: '/indicators/commodities' },
+    { '@type': 'WebPage', name: 'CPI 通胀', url: '/indicators/cpi' },
+    { '@type': 'WebPage', name: '领先指标 · 衰退预警', url: '/indicators/leading' },
+  ],
+}
+
+const breadcrumb = [{ label: '首页', href: '/' }, { label: '指标' }]
+
+const relatedSearches = {
+  groups: [
+    {
+      title: '指标明细',
+      links: [
+        { href: '/indicators/global-liquidity', label: '全球流动性' },
+        { href: '/indicators/commodities', label: '大宗商品' },
+        { href: '/indicators/cpi', label: 'CPI 通胀' },
+        { href: '/indicators/leading', label: '领先指标 · 衰退预警' },
+      ],
+    },
+    {
+      title: '指标怎么读',
+      links: [
+        { href: '/method', label: '方法说明' },
+        { href: '/analysis', label: '分析总览' },
+        { href: '/changelog', label: '更新日志' },
+      ],
+    },
+  ],
+  universal: [
+    { href: '/signal-board', label: '组合信号板' },
+    { href: '/analysis', label: '分析总览' },
+    { href: '/indicators/cpi', label: 'CPI 通胀' },
+    { href: '/indicators/leading', label: '衰退预警' },
+  ],
+}
+---
+
+<Layout
+  title={title}
+  description={description}
+  canonical="/indicators"
+  jsonLd={jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="宏观指标总览"
+      subtitle="流动性 · 大宗商品 · 通胀 · 领先指标 —— 每个指标页的最新关键读数与入口"
+    />
+
+    <IndicatorsOverview client:visible />
+
+    <section class="mt-4 rounded-lg border border-line bg-surface p-4">
+      <h2 class="font-mono text-2xs uppercase tracking-wider text-ink-3">怎么用这页</h2>
+      <p class="mt-2 text-xs leading-relaxed text-ink-2">
+        先在这里扫一眼四个维度的当前读数，判断哪一条出现明显变化，再进入对应指标页看历史曲线与分位。
+        指标只描述状态，不构成买卖信号；结论层请看
+        <a href="/signal-board" class="text-info hover:text-accent-hover">组合信号板</a>，
+        推导口径见 <a href="/method" class="text-info hover:text-accent-hover">方法说明</a>。
+      </p>
+    </section>
+  </div>
+</Layout>

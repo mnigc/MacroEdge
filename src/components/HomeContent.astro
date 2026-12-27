@@ -1,0 +1,165 @@
+---
+// 首页正文（中英共用）：数据首屏 + 三步导读 + 数据与方法 + 专业站矩阵。
+// SEO 元数据与 <Layout> 由各语言页面包装器负责。
+import HomePulse from './home/HomePulse'
+import '../styles/home.css'
+import '../styles/home-pulse.css'
+import { localizedPath, t, type Lang } from '../i18n'
+
+interface Props {
+  lang?: Lang
+}
+const { lang = 'zh' } = Astro.props
+
+const zhLinks = {
+  s1: ['/signal-board', '/weekly'],
+  s2: ['/indicators', '/indicators/global-liquidity', '/signals/regime', '/analysis/credit-stress'],
+  s3: ['/signals/gold', '/analysis/yield-curve', '/analysis/inflation-anchor', '/analysis/cross-asset', '/analysis/macro-consensus', '/analysis'],
+}
+const enLinks = {
+  s1: ['/en/method#consensus', '/en/method#limits'],
+  s2: ['/en/method#liquidity', '/en/method#regime', '/en/method#curve-credit', '/en/method#inflation-anchor'],
+  s3: ['/en/method#gold', '/en/method#curve-credit', '/en/method#cpi', '/en/method#commodities', '/en/method#nowcast', '/en/method'],
+}
+const links = lang === 'en' ? enLinks : zhLinks
+
+const steps = [
+  {
+    no: '01',
+    title: t(lang, 'home.steps.01.title'),
+    desc: t(lang, 'home.steps.01.desc'),
+    links: [
+      { href: links.s1[0], label: t(lang, 'home.steps.01.link1') },
+      { href: links.s1[1], label: t(lang, 'home.steps.01.link2') },
+    ],
+  },
+  {
+    no: '02',
+    title: t(lang, 'home.steps.02.title'),
+    desc: t(lang, 'home.steps.02.desc'),
+    links: [
+      { href: links.s2[0], label: t(lang, 'home.steps.02.link1') },
+      { href: links.s2[1], label: t(lang, 'home.steps.02.link2') },
+      { href: links.s2[2], label: t(lang, 'home.steps.02.link3') },
+      { href: links.s2[3], label: t(lang, 'home.steps.02.link4') },
+    ],
+  },
+  {
+    no: '03',
+    title: t(lang, 'home.steps.03.title'),
+    desc: t(lang, 'home.steps.03.desc'),
+    links: [
+      { href: links.s3[0], label: t(lang, 'home.steps.03.link1') },
+      { href: links.s3[1], label: t(lang, 'home.steps.03.link2') },
+      { href: links.s3[2], label: t(lang, 'home.steps.03.link3') },
+      { href: links.s3[3], label: t(lang, 'home.steps.03.link4') },
+      { href: links.s3[4], label: t(lang, 'home.steps.03.link5') },
+      { href: links.s3[5], label: t(lang, 'home.steps.03.link6') },
+    ],
+  },
+]
+
+const facts = [1, 2, 3, 4].map((i) => ({
+  k: t(lang, `home.facts.k${i}`),
+  v: t(lang, `home.facts.v${i}`),
+}))
+
+const heroPrimary = localizedPath('/method', lang)
+const heroSecondary = '/signal-board'
+const backHome = lang === 'zh' ? 'https://soulcreator.cn/zh/' : 'https://soulcreator.cn/en/'
+const boundaryParts = t(lang, 'home.boundary.body').split('{method}')
+---
+
+<div class="home">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-rule" aria-hidden="true"></div>
+
+    <div class="hero-content">
+      <div class="hero-copy">
+        <p class="hero-kicker">
+          <span class="hero-kicker-mark" aria-hidden="true"></span>
+          {t(lang, 'home.kicker')}
+          <span class="hero-kicker-sep">/</span>
+          <span class="hero-kicker-en">MACRO EDGE</span>
+        </p>
+        <h1 id="hero-title">{t(lang, 'home.hero.title1')}<br /><span class="hero-accent">{t(lang, 'home.hero.title2')}</span></h1>
+        <p class="hero-lede">{t(lang, 'home.hero.lede')}</p>
+        <div class="hero-actions">
+          <a href={heroPrimary} class="btn-primary">
+            {t(lang, 'home.hero.cta')} <span aria-hidden="true">→</span>
+          </a>
+          <a href={heroSecondary} class="btn-secondary">{t(lang, 'home.hero.method')}</a>
+          <a href={backHome} target="_blank" rel="noopener" class="btn-back">
+            {t(lang, 'home.hero.back')}
+          </a>
+        </div>
+        <p class="hero-footnote">
+          <span>{t(lang, 'home.hero.dataLine')}</span>
+          <span class="hero-footnote-sep">·</span>
+          <span>{t(lang, 'home.hero.sync')}</span>
+        </p>
+      </div>
+
+      <div class="hero-panel">
+        <HomePulse lang={lang} client:visible />
+      </div>
+    </div>
+  </section>
+
+  <section class="steps" aria-labelledby="how-to-read">
+    <div class="section-head">
+      <span class="section-code">{t(lang, 'home.steps.code')}</span>
+      <h2 id="how-to-read" class="section-title">{t(lang, 'home.steps.title')}</h2>
+    </div>
+    <div class="steps-grid">
+      {steps.map((s) => (
+        <article class="step-card">
+          <span class="step-no num" aria-hidden="true">{s.no}</span>
+          <h3 class="step-title">{s.title}</h3>
+          <p class="step-desc">{s.desc}</p>
+          <div class="step-links">
+            {s.links.map((l) => (
+              <a href={l.href} class="step-link">{l.label}</a>
+            ))}
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="band" aria-label={lang === 'en' ? 'Data, methodology and scope' : '数据与方法及使用边界'}>
+    <div class="band-facts">
+      <h2 class="band-title">{t(lang, 'home.facts.title')}</h2>
+      <dl class="facts-grid">
+        {facts.map((f) => (
+          <div class="fact">
+            <dt>{f.k}</dt>
+            <dd>{f.v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+    <div class="band-boundary">
+      <h2 class="band-title">{t(lang, 'home.boundary.title')}</h2>
+      <p>
+        {boundaryParts[0]}<a href={localizedPath('/method', lang)} class="text-info hover:text-accent-hover">{t(lang, 'home.boundary.methodLink')}</a>{boundaryParts[1]}
+      </p>
+      <p class="band-tg">
+        {t(lang, 'home.boundary.tg')}
+        <a href="https://t.me/daily_econ_data" target="_blank" rel="noopener">{t(lang, 'home.boundary.tgLink')}</a>
+      </p>
+    </div>
+  </section>
+
+  <section aria-label={lang === 'en' ? 'Research stations' : '专业站矩阵'} class="mt-8">
+    <em-stations current="macroedge" lang={lang} mode="grid">
+      <nav aria-label={t(lang, 'stations.gridAria')} class="flex flex-wrap gap-3 text-xs">
+        <a href={lang === 'en' ? 'https://soulcreator.cn/en/data/' : 'https://soulcreator.cn/zh/data/'} target="_blank" rel="noopener">{t(lang, 'stations.fallback1')}</a>
+        <a href="https://macroinvest.soulcreator.cn" target="_blank" rel="noopener">{t(lang, 'stations.fallback2')}</a>
+        <a href="https://soulcreator.cn/zh/data/a-share-terminal/" target="_blank" rel="noopener">{t(lang, 'stations.fallback3')}</a>
+      </nav>
+    </em-stations>
+  </section>
+</div>

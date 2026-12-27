@@ -6,6 +6,7 @@ import { LoadingSkeleton } from '../ui/LoadingSkeleton'
 import { EmptyState, ErrorState } from '../ui/States'
 import { MacroCard } from '../ui/MacroCard'
 import { StatTile } from '../ui/StatTile'
+import { CROSS_REGIME_CN, DIRECTION_CN, cn } from '../../lib/labels'
 import {
   categoryAxis, chartAnimation, chartDataZoom, chartGrid, chartLegend,
   chartTooltip, lineSeries, valueAxis, defaultZoomStart,
@@ -22,7 +23,8 @@ interface Data {
 }
 
 const REGIME_ACCENT: Record<string, 'green' | 'blue' | 'red'> = { normal_correlation: 'green', flight_to_quality: 'blue', contagion: 'red' }
-const CORR_COLORS: Record<string, string> = { positive: 'text-down', negative: 'text-up', neutral: 'text-ink-3' }
+// 正相关=同向（绿），负相关=反向（红），与全站绿涨红跌口径一致
+const CORR_COLORS: Record<string, string> = { positive: 'text-up', negative: 'text-down', neutral: 'text-ink-3' }
 
 export default function CrossAssetDashboard() {
   const [data, setData] = useState<Data | null>(null)
@@ -75,8 +77,8 @@ export default function CrossAssetDashboard() {
       <MacroCard accent={REGIME_ACCENT[data.regimeDetection.regime] || 'none'}>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <StatTile label="分散化评分" value={`${data.diversificationScore}`} tone={data.diversificationScore > 60 ? 'up' : data.diversificationScore < 40 ? 'down' : 'neutral'} />
-          <StatTile label="当前体制" value={data.regimeDetection.regime} />
-          <StatTile label="信号方向" value={data.signal.direction} tone={data.signal.direction === 'risk_off' ? 'down' : 'up'} />
+          <StatTile label="当前体制" value={cn(CROSS_REGIME_CN, data.regimeDetection.regime)} />
+          <StatTile label="信号方向" value={cn(DIRECTION_CN, data.signal.direction)} tone={data.signal.direction === 'risk_off' ? 'down' : 'up'} />
         </div>
         <div className="mt-3 text-xs text-ink-3">{data.regimeDetection.regimeDesc}</div>
       </MacroCard>

@@ -1,0 +1,28 @@
+---
+// English home · guide (mirror of /). Static at build time; the live state panel
+// is hydrated on the client from the same lightweight API endpoints.
+export const prerender = true
+
+import Layout from '../../layouts/Layout.astro'
+import HomeContent from '../../components/HomeContent.astro'
+import { t } from '../../i18n'
+
+const description = t('en', 'home.meta.description')
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'MACRO EDGE',
+  alternateName: 'Macro Research Terminal',
+  url: 'https://macroedge.soulcreator.cn/en',
+  description,
+  inLanguage: 'en',
+  publisher: { '@type': 'Organization', name: 'Economy Manual' },
+}
+---
+
+<Layout title={t('en', 'home.title')} description={description} canonical="/" jsonLd={jsonLd} lang="en" stationBar={false}>
+  <div class="animate-enter">
+    <HomeContent lang="en" />
+  </div>
+</Layout>

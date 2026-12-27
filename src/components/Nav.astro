@@ -9,6 +9,13 @@
  * 本组件放在 Layout.astro 的 .topbar 内部；抽屉与遮罩是 position:fixed，
  * DOM 位置不影响表现。
  */
+import { cleanPath, localizedPath, t, type Lang } from '../i18n'
+
+interface Props {
+  lang?: Lang
+}
+const { lang = 'zh' } = Astro.props
+
 interface NavItem {
   label: string
   href: string
@@ -20,47 +27,57 @@ interface NavGroup {
 
 const navGroups: NavGroup[] = [
   {
-    title: '信号',
+    title: t(lang, 'nav.group.signal'),
     items: [
-      { label: '组合信号板', href: '/signal-board' },
-      { label: '每周摘要', href: '/weekly' },
-      { label: '宏观体制', href: '/signals/regime' },
-      { label: '黄金决策', href: '/signals/gold' },
+      { label: t(lang, 'nav.item.signalBoard'), href: '/signal-board' },
+      { label: t(lang, 'nav.item.weekly'), href: '/weekly' },
+      { label: t(lang, 'nav.item.regime'), href: '/signals/regime' },
+      { label: t(lang, 'nav.item.gold'), href: '/signals/gold' },
     ],
   },
   {
-    title: '指标',
+    title: t(lang, 'nav.group.indicators'),
     items: [
-      { label: '全球流动性', href: '/indicators/global-liquidity' },
-      { label: '大宗商品', href: '/indicators/commodities' },
-      { label: 'CPI 通胀', href: '/indicators/cpi' },
-      { label: '领先指标', href: '/indicators/leading' },
+      { label: t(lang, 'nav.item.indicators'), href: '/indicators' },
+      { label: t(lang, 'nav.item.liquidity'), href: '/indicators/global-liquidity' },
+      { label: t(lang, 'nav.item.commodities'), href: '/indicators/commodities' },
+      { label: t(lang, 'nav.item.cpi'), href: '/indicators/cpi' },
+      { label: t(lang, 'nav.item.leading'), href: '/indicators/leading' },
     ],
   },
   {
-    title: '分析',
+    title: t(lang, 'nav.group.analysis'),
     items: [
-      { label: '收益率曲线', href: '/analysis/yield-curve' },
-      { label: '通胀预期', href: '/analysis/inflation-anchor' },
-      { label: '信用压力', href: '/analysis/credit-stress' },
-      { label: '跨资产联动', href: '/analysis/cross-asset' },
-      { label: '宏观一致性', href: '/analysis/macro-consensus' },
+      { label: t(lang, 'nav.item.analysis'), href: '/analysis' },
+      { label: t(lang, 'nav.item.yieldCurve'), href: '/analysis/yield-curve' },
+      { label: t(lang, 'nav.item.inflationAnchor'), href: '/analysis/inflation-anchor' },
+      { label: t(lang, 'nav.item.creditStress'), href: '/analysis/credit-stress' },
+      { label: t(lang, 'nav.item.crossAsset'), href: '/analysis/cross-asset' },
+      { label: t(lang, 'nav.item.macroConsensus'), href: '/analysis/macro-consensus' },
     ],
   },
   {
-    title: '知识',
+    title: t(lang, 'nav.group.resources'),
     items: [
-      { label: '知识图谱', href: '/knowledge' },
-      { label: '资金地图', href: '/money-map' },
-      { label: '方法说明', href: '/method' },
+      { label: t(lang, 'nav.item.method'), href: '/method' },
+      { label: t(lang, 'nav.item.changelog'), href: '/changelog' },
     ],
   },
 ]
 
-const currentPath = Astro.url.pathname
+// 英文侧目前只翻译了首页与方法说明；其余分组留待后续批次，避免给出死链
+const enNavItems: NavItem[] = [
+  { label: t('en', 'nav.item.home'), href: '/' },
+  { label: t('en', 'nav.item.method'), href: '/method' },
+]
+
+const currentPath = localizedPath(cleanPath(Astro.url.pathname), 'zh')
+
+/** 总览页（/indicators、/analysis）只做精确匹配：否则进入子页时总览与子项会同时高亮 */
+const EXACT_ONLY = new Set(['/', '/indicators', '/analysis'])
 
 function isItemActive(href: string) {
-  if (href === '/') return currentPath === '/'
+  if (EXACT_ONLY.has(href)) return currentPath === href
   return currentPath === href || currentPath.startsWith(href + '/')
 }
 
@@ -69,12 +86,26 @@ function isGroupActive(group: NavGroup) {
 }
 ---
 
-<nav class="topnav" aria-label="主导航">
-  {
+<nav class="topnav" aria-label={lang === 'en' ? 'Main navigation' : '主导航'}>
+  {lang === 'en' ? (
+    enNavItems.map((item) => {
+      const href = localizedPath(item.href, 'en')
+      const active = isItemActive(item.href)
+      return (
+        <a
+          href={href}
+          class:list={['topnav-link', active && 'is-active']}
+          aria-current={active ? 'page' : undefined}
+        >
+          {item.label}
+        </a>
+      )
+    })
+  ) : (
     navGroups.map((group) => (
       <div class="topnav-item">
         <a
-          href={group.items[0].href}
+          href={localizedPath(group.items[0].href, 'zh')}
           class:list={['topnav-link', isGroupActive(group) && 'is-active']}
           aria-haspopup="true"
         >
@@ -83,7 +114,7 @@ function isGroupActive(group: NavGroup) {
         <div class="topnav-pop">
           {group.items.map((item) => (
             <a
-              href={item.href}
+              href={localizedPath(item.href, 'zh')}
               class:list={[isItemActive(item.href) && 'is-active']}
               aria-current={isItemActive(item.href) ? 'page' : undefined}
             >
@@ -93,14 +124,14 @@ function isGroupActive(group: NavGroup) {
         </div>
       </div>
     ))
-  }
+  )}
 </nav>
 
 {/* 移动端抽屉：桌面隐藏，由汉堡按钮唤起 */}
-<aside class="drawer" id="navDrawer" aria-label="站内导航">
+<aside class="drawer" id="navDrawer" aria-label={lang === 'en' ? 'Site navigation' : '站内导航'}>
   <div class="drawer-head">
-    <div class="drawer-title">MACRO EDGE</div>
-    <button class="drawer-close" id="navDrawerClose" aria-label="关闭导航">
+    <div class="drawer-title">{t(lang, 'shell.brand')}</div>
+    <button class="drawer-close" id="navDrawerClose" aria-label={lang === 'en' ? 'Close navigation' : '关闭导航'}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <line x1="18" y1="6" x2="6" y2="18" />
         <line x1="6" y1="6" x2="18" y2="18" />
@@ -108,8 +139,26 @@ function isGroupActive(group: NavGroup) {
     </button>
   </div>
 
-  <nav class="drawer-nav" aria-label="页面导航">
-    {
+  <nav class="drawer-nav" aria-label={lang === 'en' ? 'Page navigation' : '页面导航'}>
+    {lang === 'en' ? (
+      <div class="drawer-group">
+        <div class="drawer-group-label">{t('en', 'nav.group.resources')}</div>
+        {enNavItems.map((item) => {
+          const active = isItemActive(item.href)
+          return (
+            <a
+              href={localizedPath(item.href, 'en')}
+              class:list={['drawer-link', active && 'is-active']}
+              aria-current={active ? 'page' : undefined}
+              data-nav-link
+            >
+              <span class="drawer-link-dot" aria-hidden="true" />
+              <span>{item.label}</span>
+            </a>
+          )
+        })}
+      </div>
+    ) : (
       navGroups.map((group) => (
         <div class="drawer-group">
           <div class="drawer-group-label">{group.title}</div>
@@ -117,7 +166,7 @@ function isGroupActive(group: NavGroup) {
             const active = isItemActive(item.href)
             return (
               <a
-                href={item.href}
+                href={localizedPath(item.href, 'zh')}
                 class:list={['drawer-link', active && 'is-active']}
                 aria-current={active ? 'page' : undefined}
                 data-nav-link
@@ -129,10 +178,10 @@ function isGroupActive(group: NavGroup) {
           })}
         </div>
       ))
-    }
+    )}
   </nav>
 
-  <div class="drawer-foot">数据源 FRED · Yahoo · 官方统计局</div>
+  <div class="drawer-foot">{t(lang, 'shell.drawerFoot')}</div>
 </aside>
 
 <div class="drawer-overlay" id="navDrawerOverlay" aria-hidden="true"></div>

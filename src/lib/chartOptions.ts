@@ -13,6 +13,10 @@ import type { ChartTheme } from '../components/ui/theme'
 
 type Plain = Record<string, unknown>
 
+/** 画布文字字体：mono 之后带中文无衬线兜底，避免参考线标签里的汉字回落成宋体 */
+const MONO_FONT =
+  "ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+
 /** 轴触发的 tooltip；可选 valueFormatter 用于统一数值精度 */
 export function chartTooltip(
   t: ChartTheme,
@@ -183,7 +187,7 @@ export function thresholdLine(
           formatter: label,
           color,
           fontSize: 10,
-          fontFamily: 'monospace',
+          fontFamily: MONO_FONT,
         }
       : { show: false },
   }
@@ -217,7 +221,7 @@ export function eventLine(date: string, color: string, label?: string): any {
     lineStyle: { color, type: 'dashed', width: 1 },
     symbol: ['none', 'none'],
     label: label
-      ? { show: true, position: 'top', formatter: label, color, fontSize: 9, fontFamily: 'monospace' }
+      ? { show: true, position: 'top', formatter: label, color, fontSize: 9, fontFamily: MONO_FONT }
       : { show: false },
   }
 }

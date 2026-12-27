@@ -4,6 +4,8 @@ import '../styles/global.css'
 import Nav from '../components/Nav.astro'
 import RelatedSearches from '../components/RelatedSearches.astro'
 import { DataFreshness } from '../components/ui/DataFreshness'
+import { ThemeToggle } from '../components/ui/ThemeToggle'
+import { cleanPath, getLang, localizedPath, switchLangPath, t, type Lang } from '../i18n'
 
 export interface BreadcrumbItem {
   label: string
@@ -33,16 +35,16 @@ interface Props extends SeoProps {
   wide?: boolean
   /** 页面底部是否显示跨专业站精简导航条（已内嵌 grid 矩阵的页面可关闭） */
   stationBar?: boolean
+  /** 页面语言；默认按 URL 路径推断（/en/* → en，其余 → zh） */
+  lang?: Lang
 }
 
-const SITE_NAME = 'MACRO EDGE · 宏观投资研究终端'
-const SITE_DESCRIPTION =
-  'MACRO EDGE 宏观投资研究终端：黄金价格 / 美联储流动性 / 央行购金 / 宏观体制 / 组合信号板，全部数据来自 FRED、Yahoo Finance、官方统计局，研究参考。'
 const DEFAULT_OG = '/og-default.png'
 
 const {
-  title = SITE_NAME,
-  description = SITE_DESCRIPTION,
+  lang = getLang(Astro.url.pathname),
+  title = t(lang, 'shell.siteName'),
+  description = t(lang, 'shell.siteDesc'),
   canonical,
   ogType = 'website',
   ogImage = DEFAULT_OG,
@@ -56,10 +58,14 @@ const {
 } = Astro.props
 
 const siteOrigin = Astro.site?.origin ?? Astro.url.origin
-const canonicalHref = canonical
-  ? new URL(canonical, siteOrigin).toString()
-  : new URL(Astro.url.pathname, siteOrigin).toString()
+// 英文页面可继续传中文侧 canonical（如 /method），Layout 自动补 /en 前缀
+const currentPath = cleanPath(Astro.url.pathname)
+const canonicalPath = canonical ? localizedPath(canonical, lang) : currentPath
+const canonicalHref = new URL(canonicalPath, siteOrigin).toString()
 const ogImageHref = new URL(ogImage, siteOrigin).toString()
+const zhAlternate = new URL(localizedPath(currentPath, 'zh'), siteOrigin).toString()
+const enAlternate = new URL(localizedPath(currentPath, 'en'), siteOrigin).toString()
+const langSwitchHref = new URL(switchLangPath(currentPath, lang === 'zh' ? 'en' : 'zh'), siteOrigin).toString()
 
 const breadcrumbLd = breadcrumb && breadcrumb.length > 0
   ? {
@@ -80,7 +86,7 @@ const jsonLdArr = [
 ---
 
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang={lang === 'en' ? 'en' : 'zh-CN'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -95,17 +101,20 @@ const jsonLdArr = [
 
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalHref} />
+    <link rel="alternate" hreflang="zh-CN" href={zhAlternate} />
+    <link rel="alternate" hreflang="en" href={enAlternate} />
+    <link rel="alternate" hreflang="x-default" href={zhAlternate} />
     {noindex ? (
       <meta name="robots" content="noindex, nofollow" />
     ) : (
       <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     )}
 
-    <meta name="theme-color" content="#F7F4EE" />
+    <meta name="theme-color" content="#F7F4EE" /> {/* 首帧兜底，由防闪烁脚本按主题改写 */}
     <meta name="author" content="MACRO EDGE" />
     <meta name="application-name" content="MACRO EDGE" />
     <meta property="og:site_name" content="MACRO EDGE" />
-    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'zh_CN'} />
         <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -127,18 +136,29 @@ const jsonLdArr = [
 
     {/* 首帧底色。必须是 <style> 规则而不是 element.style —— 内联样式会长期压过
         global.css 的 html{background-color: rgb(var(--c-bg))}。
-        色值需与 tokens.css 的 --c-bg 保持一致（纸面主题唯一档）。 */}
+        两档色值需与 tokens.css 的 --c-bg 保持一致。 */}
     <style is:inline>
-      html {
-        background-color: #f7f4ee;
-        color-scheme: light;
-      }
+      html { background-color: #f7f4ee; color-scheme: light; }
+      html[data-theme='dark'] { background-color: #111310; color-scheme: dark; }
     </style>
 
-    {/* data-theme 固定为 'light'：graph.ts / MoneyFlowCanvas 靠它取浅档色值。
-        纸面是唯一主题，不再有 localStorage 偏好与切换逻辑。 */}
+    {/* 防闪烁：CSS 就绪前确定主题，默认 'auto' 跟随系统（与主站一致），
+        用户显式选择后写入 localStorage.theme 与 html[data-theme-pref]。
+        useThemeMode / useChartTheme / <em-stations> 均读 html[data-theme]。 */}
     <script is:inline>
-      document.documentElement.dataset.theme = 'light'
+      ;(function () {
+        var pref = null
+        try { pref = localStorage.getItem('theme') } catch (e) {}
+        if (pref !== 'dark' && pref !== 'light' && pref !== 'auto') pref = 'auto'
+        var dark = pref === 'auto'
+          ? !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          : pref === 'dark'
+        var doc = document.documentElement
+        doc.dataset.theme = dark ? 'dark' : 'light'
+        doc.dataset.themePref = pref
+        var meta = document.querySelector("meta[name='theme-color']")
+        if (meta) meta.setAttribute('content', dark ? '#111310' : '#F7F4EE')
+      })()
     </script>
   </head>
 
@@ -153,7 +173,7 @@ const jsonLdArr = [
         <button
           class="nav-trigger"
           data-nav-toggle
-          aria-label="打开导航"
+          aria-label={lang === 'en' ? 'Open navigation' : '打开导航'}
           aria-pressed="false"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -163,20 +183,30 @@ const jsonLdArr = [
           </svg>
         </button>
 
-        <a class="topbar-brand" href="/">MACRO EDGE</a>
+        <a class="topbar-brand" href={localizedPath('/', lang)}>{t(lang, 'shell.brand')}</a>
 
-        <Nav />
+        <Nav lang={lang} />
 
         <div class="topbar-actions">
-          {/* 捐赠入口与主站回链统一收在页面底部的跨专业站组件 <em-stations> 里，顶栏只留数据新鲜度 */}
-          <DataFreshness client:load />
+          <a
+            class="inline-flex h-7 items-center rounded-md border border-line px-2 text-2xs font-medium text-ink-2 transition-colors duration-1 ease-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+            href={langSwitchHref}
+            hreflang={lang === 'zh' ? 'en' : 'zh-CN'}
+            title={t(lang, 'shell.langSwitchAria')}
+            aria-label={t(lang, 'shell.langSwitchAria')}
+          >
+            {t(lang, 'shell.langSwitch')}
+          </a>
+          {/* 捐赠入口与主站回链统一收在页面底部的跨专业站组件 <em-stations> 里，顶栏只留语言/主题切换与数据新鲜度 */}
+          <ThemeToggle client:load />
+          <DataFreshness client:load lang={lang} />
         </div>
       </header>
 
       <main class:list={['content', wide && 'content--full']}>
         <Fragment>
           {breadcrumb && breadcrumb.length > 0 && (
-            <nav aria-label="面包屑" class="mb-3 flex flex-wrap items-center gap-1 text-2xs text-ink-3">
+            <nav aria-label={lang === 'en' ? 'Breadcrumb' : '面包屑'} class="mb-3 flex flex-wrap items-center gap-1 text-2xs text-ink-3">
               {breadcrumb.map((item, i) => (
                 <>
                   {i > 0 && <span class="text-ink-3/40" aria-hidden="true">/</span>}
@@ -200,11 +230,11 @@ const jsonLdArr = [
           )}
           {stationBar && (
             <div class="mt-8">
-              <em-stations current="macroedge" lang="zh" mode="bar">
-                <nav aria-label="专业站导航" class="flex flex-wrap items-center gap-3 text-xs">
-                  <a href="https://soulcreator.cn/zh/" target="_blank" rel="noopener">← 经济说明书</a>
-                  <a href="https://macroinvest.soulcreator.cn" target="_blank" rel="noopener">个人投资平台</a>
-                  <a href="https://soulcreator.cn/zh/data/a-share-terminal/" target="_blank" rel="noopener">A 股短线终端</a>
+              <em-stations current="macroedge" lang={lang} mode="bar">
+                <nav aria-label={t(lang, 'stations.barAria')} class="flex flex-wrap items-center gap-3 text-xs">
+                  <a href={lang === 'en' ? 'https://soulcreator.cn/en/' : 'https://soulcreator.cn/zh/'} target="_blank" rel="noopener">{t(lang, 'stations.fallback1')}</a>
+                  <a href="https://macroinvest.soulcreator.cn" target="_blank" rel="noopener">{t(lang, 'stations.fallback2')}</a>
+                  <a href="https://soulcreator.cn/zh/data/a-share-terminal/" target="_blank" rel="noopener">{t(lang, 'stations.fallback3')}</a>
                 </nav>
               </em-stations>
             </div>

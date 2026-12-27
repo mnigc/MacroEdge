@@ -7,13 +7,13 @@ import IndicatorGuide from '../../components/ui/IndicatorGuide.astro'
 import CommodityDashboard from '../../components/CommodityDashboard'
 
 const description =
-  '大宗商品监测：WTI / 布伦特原油、Henry Hub 天然气、LME 铜、铁矿石价格，布伦特-WTI 价差、金油比、CRB 综合指数。'
+  '大宗商品监测：WTI / 布伦特原油、Henry Hub 天然气、全球铜价、铁矿石价格，布伦特-WTI 价差、金油比、IMF 全球商品价格指数。'
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Dataset',
   name: '大宗商品数据集',
   description,
-  keywords: 'WTI,布伦特,天然气,铜,铁矿石,金油比,CRB,大宗商品,通胀,原油价格',
+  keywords: 'WTI,布伦特,天然气,铜,铁矿石,金油比,IMF,大宗商品,通胀,原油价格',
   creator: { '@type': 'Organization', name: 'MACRO EDGE' },
   distribution: { '@type': 'DataDownload', encodingFormat: 'text/html' },
   variableMeasured: [
@@ -28,7 +28,7 @@ const jsonLd = {
 
 const breadcrumb = [
   { label: '首页', href: '/' },
-  { label: '指标', href: '/signal-board' },
+  { label: '指标', href: '/indicators' },
   { label: '大宗商品' },
 ]
 
@@ -77,7 +77,7 @@ const relatedSearches = {
 
     <IndicatorGuide>
       <p slot="summary">
-        <strong class="text-ink">判读规则：</strong>工业金属与能源<strong class="text-ink">同涨</strong> = 需求扩张，顺周期；能源涨而金属<strong class="text-ink">跌</strong> = 供给冲击，滞胀风险；全线<strong class="text-ink">下跌</strong> = 需求收缩，通缩压力。<strong class="text-ink">CRB/IMF 综合指数</strong>作为总水位锚定：与五品种同涨 = 通胀升温。
+        <strong class="text-ink">判读规则：</strong>工业金属与能源<strong class="text-ink">同涨</strong> = 需求扩张，顺周期；能源涨而金属<strong class="text-ink">跌</strong> = 供给冲击，滞胀风险；全线<strong class="text-ink">下跌</strong> = 需求收缩，通缩压力。<strong class="text-ink">IMF 全球商品价格指数</strong>作为总水位锚定：与五品种同涨 = 通胀升温。
       </p>
       <p class="my-1.5">
         <strong class="text-ink">大宗商品</strong>是通胀与总需求的交叉验证器。股价反映的是对企业盈利的预期，
