@@ -5,7 +5,7 @@ import Nav from '../components/Nav.astro'
 import RelatedSearches from '../components/RelatedSearches.astro'
 import { DataFreshness } from '../components/ui/DataFreshness'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
-import { cleanPath, getLang, localizedPath, switchLangPath, t, type Lang } from '../i18n'
+import { cleanPath, getLang, localizedPath, switchLangPath, t, tr, type Lang } from '../i18n'
 
 export interface BreadcrumbItem {
   label: string
@@ -212,13 +212,13 @@ const jsonLdArr = [
                   {i > 0 && <span class="text-ink-3/40" aria-hidden="true">/</span>}
                   {item.href ? (
                     <a
-                      href={item.href}
+                      href={localizedPath(item.href, lang)}
                       class="rounded px-1 py-0.5 transition-colors duration-1 ease-terminal hover:bg-surface-2 hover:text-ink-2"
                     >
-                      {item.label}
+                      {tr(lang, item.label)}
                     </a>
                   ) : (
-                    <span class="px-1 py-0.5 text-ink-2">{item.label}</span>
+                    <span class="px-1 py-0.5 text-ink-2">{tr(lang, item.label)}</span>
                   )}
                 </>
               ))}
@@ -226,7 +226,7 @@ const jsonLdArr = [
           )}
           <slot />
           {relatedSearches && relatedSearches.groups.length > 0 && (
-            <RelatedSearches groups={relatedSearches.groups} universal={relatedSearches.universal} />
+            <RelatedSearches groups={relatedSearches.groups} universal={relatedSearches.universal} lang={lang} />
           )}
           {stationBar && (
             <div class="mt-8">

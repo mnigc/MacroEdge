@@ -1,23 +1,26 @@
 import type { ReactNode } from 'react'
+import { tr, type Lang } from '../../i18n'
 
 interface EmptyStateProps {
   title?: string
   description?: string
   icon?: ReactNode
   action?: ReactNode
+  lang?: Lang
 }
 
 /** 统一空态：原先三个仪表盘各写一套内联 <div style={{padding:40,...}}> */
 export function EmptyState({
-  title = '暂无数据',
+  title,
   description,
   icon,
   action,
+  lang = 'zh',
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-6 py-12 text-center">
       {icon && <div className="text-ink-3">{icon}</div>}
-      <div className="text-md text-ink-2">{title}</div>
+      <div className="text-md text-ink-2">{title ?? tr(lang, '暂无数据')}</div>
       {description && (
         <p className="max-w-md text-xs leading-relaxed text-ink-3">{description}</p>
       )}
@@ -29,10 +32,11 @@ export function EmptyState({
 interface ErrorStateProps {
   message: string
   onRetry?: () => void
+  lang?: Lang
 }
 
 /** 统一错误态：原先三处各写一套内联样式 */
-export function ErrorState({ message, onRetry }: ErrorStateProps) {
+export function ErrorState({ message, onRetry, lang = 'zh' }: ErrorStateProps) {
   return (
     <div
       role="alert"
@@ -50,7 +54,7 @@ export function ErrorState({ message, onRetry }: ErrorStateProps) {
           onClick={onRetry}
           className="shrink-0 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 transition-colors duration-1 ease-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink"
         >
-          重试
+          {tr(lang, '重试')}
         </button>
       )}
     </div>

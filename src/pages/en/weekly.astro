@@ -1,0 +1,26 @@
+---
+// Weekly macro conclusion digest (SSR, mirror of /weekly).
+export const prerender = false
+
+import Layout from '../../layouts/Layout.astro'
+import WeeklyContent from '../../components/WeeklyContent.astro'
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Weekly Macro Conclusion Digest',
+  description: 'Weekly change in the macro consensus score, current regime, and gold and liquidity signal directions.',
+  url: (Astro.site?.origin ?? 'https://macroedge.soulcreator.cn') + '/en/weekly',
+  inLanguage: 'en',
+}
+---
+
+<Layout
+  title="Weekly Macro Conclusion Digest - MACRO EDGE"
+  description="Weekly change in the macro consensus score, current regime and confidence, plus gold and liquidity signal directions. One page to read the macro environment."
+  canonical="/weekly"
+  jsonLd={jsonLd}
+  lang="en"
+>
+  <WeeklyContent lang="en" />
+</Layout>

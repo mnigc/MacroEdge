@@ -11,6 +11,8 @@ interface SearchLink {
   label: string
 }
 
+import { localizedPath, tr, type Lang } from '../i18n'
+
 interface Props {
   /** 当前页面相关词条（按主题分组，每组 3-6 个） */
   groups: Array<{
@@ -19,9 +21,10 @@ interface Props {
   }>
   /** 站点级通用词条（任何页都显示，提高内链密度） */
   universal?: SearchLink[]
+  lang?: Lang
 }
 
-const { groups, universal } = Astro.props
+const { groups, universal, lang = 'zh' } = Astro.props
 ---
 
 <section
@@ -29,20 +32,20 @@ const { groups, universal } = Astro.props
   aria-labelledby="related-searches-title"
 >
   <h2 id="related-searches-title" class="text-2xs font-bold uppercase tracking-widest text-ink-3">
-    相关搜索
+    {tr(lang, '相关搜索')}
   </h2>
   <div class="mt-2.5 space-y-2.5">
     {groups.map((g) => (
       <div>
-        <h3 class="text-2xs uppercase tracking-wider text-ink-3/80">{g.title}</h3>
+        <h3 class="text-2xs uppercase tracking-wider text-ink-3/80">{tr(lang, g.title)}</h3>
         <ul class="mt-1 flex flex-wrap gap-1.5">
           {g.links.map((l) => (
             <li>
               <a
-                href={l.href}
+                href={localizedPath(l.href, lang)}
                 class="inline-flex items-center rounded border border-line bg-surface-2 px-2 py-1 text-xs text-ink-2 transition-colors duration-1 ease-terminal hover:border-accent/60 hover:bg-surface hover:text-ink"
               >
-                {l.label}
+                {tr(lang, l.label)}
               </a>
             </li>
           ))}
@@ -51,15 +54,15 @@ const { groups, universal } = Astro.props
     ))}
     {universal && universal.length > 0 && (
       <div>
-        <h3 class="text-2xs uppercase tracking-wider text-ink-3/80">站内热门</h3>
+        <h3 class="text-2xs uppercase tracking-wider text-ink-3/80">{tr(lang, '站内热门')}</h3>
         <ul class="mt-1 flex flex-wrap gap-1.5">
           {universal.map((l) => (
             <li>
               <a
-                href={l.href}
+                href={localizedPath(l.href, lang)}
                 class="inline-flex items-center rounded border border-line bg-surface-2 px-2 py-1 text-xs text-ink-2 transition-colors duration-1 ease-terminal hover:border-accent/60 hover:bg-surface hover:text-ink"
               >
-                {l.label}
+                {tr(lang, l.label)}
               </a>
             </li>
           ))}

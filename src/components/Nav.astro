@@ -65,10 +65,42 @@ const navGroups: NavGroup[] = [
   },
 ]
 
-// 英文侧目前只翻译了首页与方法说明；其余分组留待后续批次，避免给出死链
-const enNavItems: NavItem[] = [
-  { label: t('en', 'nav.item.home'), href: '/' },
-  { label: t('en', 'nav.item.method'), href: '/method' },
+// 英文侧已翻译的导航分组（其余分组随后续批次逐个开放）
+const enNavGroups: NavGroup[] = [
+  {
+    title: t('en', 'nav.group.signal'),
+    items: [
+      { label: t('en', 'nav.item.signalBoard'), href: '/signal-board' },
+      { label: t('en', 'nav.item.weekly'), href: '/weekly' },
+      { label: t('en', 'nav.item.regime'), href: '/signals/regime' },
+      { label: t('en', 'nav.item.gold'), href: '/signals/gold' },
+    ],
+  },
+  {
+    title: t('en', 'nav.group.indicators'),
+    items: [
+      { label: t('en', 'nav.item.indicators'), href: '/indicators' },
+      { label: t('en', 'nav.item.liquidity'), href: '/indicators/global-liquidity' },
+      { label: t('en', 'nav.item.commodities'), href: '/indicators/commodities' },
+      { label: t('en', 'nav.item.cpi'), href: '/indicators/cpi' },
+      { label: t('en', 'nav.item.leading'), href: '/indicators/leading' },
+    ],
+  },
+  {
+    title: t('en', 'nav.group.analysis'),
+    items: [
+      { label: t('en', 'nav.item.analysis'), href: '/analysis' },
+      { label: t('en', 'nav.item.yieldCurve'), href: '/analysis/yield-curve' },
+      { label: t('en', 'nav.item.inflationAnchor'), href: '/analysis/inflation-anchor' },
+      { label: t('en', 'nav.item.creditStress'), href: '/analysis/credit-stress' },
+      { label: t('en', 'nav.item.crossAsset'), href: '/analysis/cross-asset' },
+      { label: t('en', 'nav.item.macroConsensus'), href: '/analysis/macro-consensus' },
+    ],
+  },
+  {
+    title: t('en', 'nav.group.resources'),
+    items: [{ label: t('en', 'nav.item.method'), href: '/method' }],
+  },
 ]
 
 const currentPath = localizedPath(cleanPath(Astro.url.pathname), 'zh')
@@ -87,44 +119,28 @@ function isGroupActive(group: NavGroup) {
 ---
 
 <nav class="topnav" aria-label={lang === 'en' ? 'Main navigation' : '主导航'}>
-  {lang === 'en' ? (
-    enNavItems.map((item) => {
-      const href = localizedPath(item.href, 'en')
-      const active = isItemActive(item.href)
-      return (
-        <a
-          href={href}
-          class:list={['topnav-link', active && 'is-active']}
-          aria-current={active ? 'page' : undefined}
-        >
-          {item.label}
-        </a>
-      )
-    })
-  ) : (
-    navGroups.map((group) => (
-      <div class="topnav-item">
-        <a
-          href={localizedPath(group.items[0].href, 'zh')}
-          class:list={['topnav-link', isGroupActive(group) && 'is-active']}
-          aria-haspopup="true"
-        >
-          {group.title}
-        </a>
-        <div class="topnav-pop">
-          {group.items.map((item) => (
-            <a
-              href={localizedPath(item.href, 'zh')}
-              class:list={[isItemActive(item.href) && 'is-active']}
-              aria-current={isItemActive(item.href) ? 'page' : undefined}
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
+  {(lang === 'en' ? enNavGroups : navGroups).map((group) => (
+    <div class="topnav-item">
+      <a
+        href={localizedPath(group.items[0].href, lang)}
+        class:list={['topnav-link', isGroupActive(group) && 'is-active']}
+        aria-haspopup="true"
+      >
+        {group.title}
+      </a>
+      <div class="topnav-pop">
+        {group.items.map((item) => (
+          <a
+            href={localizedPath(item.href, lang)}
+            class:list={[isItemActive(item.href) && 'is-active']}
+            aria-current={isItemActive(item.href) ? 'page' : undefined}
+          >
+            {item.label}
+          </a>
+        ))}
       </div>
-    ))
-  )}
+    </div>
+  ))}
 </nav>
 
 {/* 移动端抽屉：桌面隐藏，由汉堡按钮唤起 */}
@@ -140,14 +156,14 @@ function isGroupActive(group: NavGroup) {
   </div>
 
   <nav class="drawer-nav" aria-label={lang === 'en' ? 'Page navigation' : '页面导航'}>
-    {lang === 'en' ? (
+    {(lang === 'en' ? enNavGroups : navGroups).map((group) => (
       <div class="drawer-group">
-        <div class="drawer-group-label">{t('en', 'nav.group.resources')}</div>
-        {enNavItems.map((item) => {
+        <div class="drawer-group-label">{group.title}</div>
+        {group.items.map((item) => {
           const active = isItemActive(item.href)
           return (
             <a
-              href={localizedPath(item.href, 'en')}
+              href={localizedPath(item.href, lang)}
               class:list={['drawer-link', active && 'is-active']}
               aria-current={active ? 'page' : undefined}
               data-nav-link
@@ -158,27 +174,7 @@ function isGroupActive(group: NavGroup) {
           )
         })}
       </div>
-    ) : (
-      navGroups.map((group) => (
-        <div class="drawer-group">
-          <div class="drawer-group-label">{group.title}</div>
-          {group.items.map((item) => {
-            const active = isItemActive(item.href)
-            return (
-              <a
-                href={localizedPath(item.href, 'zh')}
-                class:list={['drawer-link', active && 'is-active']}
-                aria-current={active ? 'page' : undefined}
-                data-nav-link
-              >
-                <span class="drawer-link-dot" aria-hidden="true" />
-                <span>{item.label}</span>
-              </a>
-            )
-          })}
-        </div>
-      ))
-    )}
+    ))}
   </nav>
 
   <div class="drawer-foot">{t(lang, 'shell.drawerFoot')}</div>

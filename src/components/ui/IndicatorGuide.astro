@@ -1,10 +1,14 @@
 ---
 // 指标解读：默认折叠。常驻展示「投资指引/综合判断」摘要，点击按钮以浮层形式展开
 // 详细解读；浮层为 absolute 定位，不会把下方内容推下去。
+import { tr, type Lang } from '../../i18n'
+
 interface Props {
   title?: string
+  lang?: Lang
 }
-const { title = '指标解读' } = Astro.props
+const { title, lang = 'zh' } = Astro.props
+const guideTitle = title ?? tr(lang, '指标解读')
 ---
 
 <div class="indicator-guide relative mb-4">
@@ -21,7 +25,7 @@ const { title = '指标解读' } = Astro.props
       aria-expanded="false"
       aria-haspopup="dialog"
     >
-      <span>{title}</span>
+      <span>{guideTitle}</span>
       <svg
         class="indicator-guide__chevron h-3 w-3 transition-transform duration-1"
         viewBox="0 0 12 12"
@@ -41,14 +45,14 @@ const { title = '指标解读' } = Astro.props
   <div
     class="indicator-guide__panel absolute left-0 right-0 top-full z-overlay mt-1 max-h-[70vh] overflow-auto rounded-lg border border-line-strong bg-surface p-3.5 text-base leading-relaxed text-ink-2 shadow-2xl opacity-0 pointer-events-none transition-opacity duration-2 ease-terminal"
     role="dialog"
-    aria-label={title}
+    aria-label={guideTitle}
   >
     <div class="mb-2 flex items-center justify-between gap-2">
-      <h2 class="text-md font-bold text-ink">{title}</h2>
+      <h2 class="text-md font-bold text-ink">{guideTitle}</h2>
       <button
         type="button"
         class="indicator-guide__close inline-flex h-6 w-6 items-center justify-center rounded border border-line text-ink-3 transition-colors duration-1 hover:text-ink"
-        aria-label="收起"
+        aria-label={tr(lang, '收起')}
       >
         ×
       </button>

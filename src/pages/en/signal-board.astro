@@ -1,0 +1,53 @@
+---
+export const prerender = true
+
+import Layout from '../../layouts/Layout.astro'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { SignalBoardDashboard } from '../../components/signals/SignalBoardDashboard'
+
+const description =
+  'The conclusion layer of the macro research terminal: aggregates gold, macro regime, risk anomalies, credit spreads, yield curve, leading indicators and cross-asset signals into a weighted allocation tilt with rationale. Updated daily.'
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'MACRO EDGE',
+    alternateName: 'Macro Signal Board',
+    url: 'https://macroedge.soulcreator.cn/en/signal-board',
+    inLanguage: 'en',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Dataset',
+    name: 'Composite Macro Asset Allocation Signal Board',
+    description,
+    keywords: 'asset allocation, macro signals, gold, credit spreads, yield curve, recession watch, composite score',
+    creator: { '@type': 'Organization', name: 'Economy Manual' },
+    distribution: { '@type': 'DataDownload', encodingFormat: 'text/html' },
+    temporalCoverage: '2015-01-01/..',
+  },
+]
+
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Signal Board' },
+]
+---
+
+<Layout
+  title="Macro Signal Board · Composite Allocation Score - MACRO EDGE"
+  description={description}
+  canonical="/signal-board"
+  jsonLd={jsonLd}
+  breadcrumb={breadcrumb}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Macro Signal Board · Composite Allocation Score"
+      subtitle="Conclusion layer · weighted multi-source signals → allocation tilt (scoring detailed on the Macro Consensus page) · Research only"
+    />
+    <SignalBoardDashboard lang="en" client:visible />
+  </div>
+</Layout>

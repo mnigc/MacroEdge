@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { tr, type Lang } from '../i18n'
+import { trApi } from '../i18n/apiText'
 import { MacroCard } from './ui/MacroCard'
 import { StatTile } from './ui/StatTile'
 import { useChartTheme } from './ui/theme'
@@ -63,10 +65,11 @@ function findSeries(data: Payload | null, code: string): SeriesData | undefined 
   return data?.series.find((s) => s.code === code)
 }
 
-function fmtTrillion(v: number | null): string {
+function fmtTrillion(v: number | null, lang: Lang): string {
   if (v == null) return '--'
-  if (Math.abs(v) >= 1) return `${v.toFixed(2)} 万亿`
-  return `${(v * 10000).toFixed(0)} 亿`
+  if (Math.abs(v) >= 1) return `${v.toFixed(2)}${tr(lang, ' 万亿')}`
+  if (lang === 'en') return `${(v * 1000).toFixed(0)}B`
+  return `${(v * 10000).toFixed(0)}${tr(lang, ' 亿')}`
 }
 
 function LegendNote({ items }: { items: { color: string; label: string }[] }) {
@@ -88,7 +91,7 @@ function LegendNote({ items }: { items: { color: string; label: string }[] }) {
 
 /* --------------------------------------------------------------------------- */
 
-function FedChart({ series }: { series: SeriesData[] }) {
+function FedChart({ series, lang }: { series: SeriesData[]; lang: Lang }) {
   const t = useChartTheme()
   const fed = series.find((s) => s.code === CODE.fed)
   const rrp = series.find((s) => s.code === CODE.rrp)
@@ -121,30 +124,30 @@ function FedChart({ series }: { series: SeriesData[] }) {
           const head = `<div style="font-size:11px;color:${t.text3};margin-bottom:4px">${params[0].axisValue}</div>`
           const lines = params.map((p: any) => {
             const color = typeof p.color === 'string' ? p.color : t.series[0]
-            const val = p.value != null ? fmtTrillion(p.value) : '--'
+            const val = p.value != null ? fmtTrillion(p.value, lang) : '--'
             return `<div style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${color};flex:none"></span><span style="flex:1">${p.seriesName}</span><span style="margin-left:20px;font-weight:600;color:${color}">${val}</span></div>`
           })
           return head + lines.join('')
         },
       }),
-      legend: chartLegend(t, ['美联储总资产', 'RRP 逆回购', 'TGA 账户']),
+      legend: chartLegend(t, [tr(lang, '美联储总资产'), tr(lang, 'RRP 逆回购'), tr(lang, 'TGA 账户')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, {
-        name: '万亿美元',
+        name: tr(lang, '万亿美元'),
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
       }),
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
-        lineSeries('美联储总资产', fedVals, t.series[1], {
+        lineSeries(tr(lang, '美联储总资产'), fedVals, t.series[1], {
           lineStyle: { width: 1.4, color: t.series[1] },
           areaStyle: { color: t.series[1], opacity: 0.06 },
         }),
-        barSeries('RRP 逆回购', dates.map((d) => rrpMap.get(d) ?? null), t.series[2], {
+        barSeries(tr(lang, 'RRP 逆回购'), dates.map((d) => rrpMap.get(d) ?? null), t.series[2], {
           barMaxWidth: 3,
         }),
         lineSeries(
-          'TGA 账户',
+          tr(lang, 'TGA 账户'),
           dates.map((d) => tgaMap.get(d) ?? null),
           t.series[5],
           { lineStyle: { width: 1.1, color: t.series[5], type: 'dashed' } },
@@ -153,7 +156,7 @@ function FedChart({ series }: { series: SeriesData[] }) {
     }
   }, [series, t])
 
-  if (!option) return <EmptyState title="美联储数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '美联储数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -161,10 +164,12 @@ function NetLiquidityChart({
   netLiquidity,
   thresholds,
   events,
+  lang,
 }: {
   netLiquidity: { date: string; value: number }[]
   thresholds?: { median?: number | null; p10?: number | null; p90?: number | null } | null
   events?: { date: string; label: string }[] | null
+  lang: Lang
 }) {
   const t = useChartTheme()
 
@@ -209,20 +214,20 @@ function NetLiquidityChart({
           return `<div style="font-size:11px;color:${t.text3};margin-bottom:4px">${p.axisValue}</div>
 <div style="display:flex;align-items:center;gap:6px">
   <span style="width:8px;height:8px;border-radius:50%;background:${t.series[0]};flex:none"></span>
-  <span>净流动性</span>
-  <span style="margin-left:20px;font-weight:600;color:${t.series[0]}">${fmtTrillion(p.value)}</span>
+  <span>${tr(lang, '净流动性')}</span>
+  <span style="margin-left:20px;font-weight:600;color:${t.series[0]}">${fmtTrillion(p.value, lang)}</span>
 </div>`
         },
       }),
       grid: chartGrid({ top: 14, bottom: 30 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, {
-        name: '万亿美元',
+        name: tr(lang, '万亿美元'),
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
       }),
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
-        lineSeries('净流动性', vals, t.series[0], {
+        lineSeries(tr(lang, '净流动性'), vals, t.series[0], {
           lineStyle: { width: 1.3, color: t.series[0] },
           areaStyle: { color: t.series[0], opacity: 0.08 },
           markLine: {
@@ -230,9 +235,9 @@ function NetLiquidityChart({
             symbol: ['none', 'none'],
             animation: false,
             data: [
-              thLine(thresholds?.p10, t.down, '10% 分位'),
-              thLine(thresholds?.median, t.borderSoft, '5 年中位'),
-              thLine(thresholds?.p90, t.up, '90% 分位'),
+              thLine(thresholds?.p10, t.down, tr(lang, '10% 分位')),
+              thLine(thresholds?.median, t.borderSoft, tr(lang, '5 年中位')),
+              thLine(thresholds?.p90, t.up, tr(lang, '90% 分位')),
               ...eventMarks,
             ].filter(Boolean),
           },
@@ -241,11 +246,11 @@ function NetLiquidityChart({
     }
   }, [netLiquidity, thresholds, events, t])
 
-  if (!option) return <EmptyState title="净流动性数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '净流动性数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
-function CbComparisonChart({ series }: { series: SeriesData[] }) {
+function CbComparisonChart({ series, lang }: { series: SeriesData[]; lang: Lang }) {
   const t = useChartTheme()
   const fed = series.find((s) => s.code === CODE.fed)
   const ecb = series.find((s) => s.code === CODE.ecb)
@@ -264,9 +269,9 @@ function CbComparisonChart({ series }: { series: SeriesData[] }) {
     }
 
     const all: { key: string; label: string; monthly: ReturnType<typeof toMonthly> }[] = []
-    if (fed?.data.length) all.push({ key: 'fed', label: '美联储', monthly: toMonthly(fed.data) })
-    if (ecb?.data.length) all.push({ key: 'ecb', label: '欧央行', monthly: toMonthly(ecb.data) })
-    if (boj?.data.length) all.push({ key: 'boj', label: '日央行', monthly: toMonthly(boj.data) })
+    if (fed?.data.length) all.push({ key: 'fed', label: tr(lang, '美联储'), monthly: toMonthly(fed.data) })
+    if (ecb?.data.length) all.push({ key: 'ecb', label: tr(lang, '欧央行'), monthly: toMonthly(ecb.data) })
+    if (boj?.data.length) all.push({ key: 'boj', label: tr(lang, '日央行'), monthly: toMonthly(boj.data) })
     if (all.length < 2) return null
 
     const common = Array.from(
@@ -310,7 +315,7 @@ function CbComparisonChart({ series }: { series: SeriesData[] }) {
         axisLabel: { color: t.text3, fontSize: 10, fontFamily: t.fontMono, rotate: 30 },
       }),
       yAxis: valueAxis(t, {
-        name: '基准=100',
+        name: tr(lang, '基准=100'),
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
         scale: false,
       }),
@@ -323,7 +328,7 @@ function CbComparisonChart({ series }: { series: SeriesData[] }) {
     }
   }, [series, t])
 
-  if (!option) return <EmptyState title="央行对比数据不足" description="至少需要两家央行的共同区间。" />
+  if (!option) return <EmptyState title={tr(lang, '央行对比数据不足')} description={tr(lang, '至少需要两家央行的共同区间。')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -335,7 +340,7 @@ function CbComparisonChart({ series }: { series: SeriesData[] }) {
  * 机构宁可付出高于政策底的成本也要借到钱 —— 2019 年回购危机就是这么起头的。
  * 裸看 SOFR 只能看到绝对水平，减去 IORB 才看得出「相对底线是否吃紧」。
  */
-function SofrIorbChart({ series }: { series: SeriesData[] }) {
+function SofrIorbChart({ series, lang }: { series: SeriesData[]; lang: Lang }) {
   const t = useChartTheme()
   const sofr = series.find((s) => s.code === CODE.sofr)
   const iorb = series.find((s) => s.code === CODE.iorb)
@@ -393,7 +398,7 @@ function SofrIorbChart({ series }: { series: SeriesData[] }) {
     }
   }, [sofr, iorb, t])
 
-  if (!option) return <EmptyState title="SOFR 数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, 'SOFR 数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -403,7 +408,7 @@ function SofrIorbChart({ series }: { series: SeriesData[] }) {
  * 准备金是银行放贷与回购的「弹药」，一旦逼近最低充裕水平（LCLoR），
  * 回购市场会突发抽紧，并立刻反映到 SOFR 上。
  */
-function ReservesChart({ series }: { series: SeriesData[] }) {
+function ReservesChart({ series, lang }: { series: SeriesData[]; lang: Lang }) {
   const t = useChartTheme()
   const reserves = series.find((s) => s.code === CODE.reserves)
 
@@ -421,18 +426,18 @@ function ReservesChart({ series }: { series: SeriesData[] }) {
           const p = Array.isArray(params) ? params[0] : params
           if (!p) return ''
           return `<div style="font-size:11px;color:${t.text3};margin-bottom:4px">${p.axisValue}</div>
-<div style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${t.series[3]};flex:none"></span><span>银行准备金</span><span style="margin-left:20px;font-weight:600;color:${t.series[3]}">${p.value != null ? fmtTrillion(p.value) : '--'}</span></div>`
+<div style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${t.series[3]};flex:none"></span><span>${tr(lang, '银行准备金')}</span><span style="margin-left:20px;font-weight:600;color:${t.series[3]}">${p.value != null ? fmtTrillion(p.value, lang) : '--'}</span></div>`
         },
       }),
       grid: chartGrid({ top: 14, bottom: 30 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, {
-        name: '万亿美元',
+        name: tr(lang, '万亿美元'),
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
       }),
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
-        lineSeries('银行准备金', vals, t.series[3], {
+        lineSeries(tr(lang, '银行准备金'), vals, t.series[3], {
           lineStyle: { width: 1.3, color: t.series[3] },
           areaStyle: { color: t.series[3], opacity: 0.08 },
         }),
@@ -440,7 +445,7 @@ function ReservesChart({ series }: { series: SeriesData[] }) {
     }
   }, [reserves, t])
 
-  if (!option) return <EmptyState title="银行准备金数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '银行准备金数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -451,7 +456,7 @@ function ReservesChart({ series }: { series: SeriesData[] }) {
  * 剪刀差转负说明资金在「躺平」而非流通，是通缩预警链条的第一环
  * 。
  */
-function MoneySupplyChart({ moneySupply }: { moneySupply: MoneySupplyPoint[] }) {
+function MoneySupplyChart({ moneySupply, lang }: { moneySupply: MoneySupplyPoint[]; lang: Lang }) {
   const t = useChartTheme()
 
   const option = useMemo(() => {
@@ -463,11 +468,11 @@ function MoneySupplyChart({ moneySupply }: { moneySupply: MoneySupplyPoint[] }) 
       tooltip: chartTooltip(t, {
         valueFormatter: (v: any) => (v != null ? `${Number(v).toFixed(2)}%` : '--'),
       }),
-      legend: chartLegend(t, ['M1 同比', 'M2 同比', '剪刀差 (M1−M2)']),
+      legend: chartLegend(t, [tr(lang, 'M1 同比'), tr(lang, 'M2 同比'), tr(lang, '剪刀差 (M1−M2)')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, {
-        name: '同比 %',
+        name: tr(lang, '同比 %'),
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
         axisLabel: {
           color: t.text3,
@@ -479,19 +484,19 @@ function MoneySupplyChart({ moneySupply }: { moneySupply: MoneySupplyPoint[] }) 
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries(
-          'M1 同比',
+          tr(lang, 'M1 同比'),
           moneySupply.map((p) => p.m1Yoy),
           t.series[1],
           { lineStyle: { width: 1.3, color: t.series[1] } },
         ),
         lineSeries(
-          'M2 同比',
+          tr(lang, 'M2 同比'),
           moneySupply.map((p) => p.m2Yoy),
           t.series[2],
           { lineStyle: { width: 1.2, color: t.series[2] } },
         ),
         barSeries(
-          '剪刀差 (M1−M2)',
+          tr(lang, '剪刀差 (M1−M2)'),
           moneySupply.map((p) => p.scissors),
           t.series[4],
           {
@@ -504,7 +509,7 @@ function MoneySupplyChart({ moneySupply }: { moneySupply: MoneySupplyPoint[] }) 
     }
   }, [moneySupply, t])
 
-  if (!option) return <EmptyState title="货币供应数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '货币供应数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -551,7 +556,7 @@ const REGIME_LABEL: Record<string, string> = {
   neutral: '中性',
 }
 
-export default function GlobalLiquidityDashboard() {
+export default function GlobalLiquidityDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const [data, setData] = useState<Payload | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -573,12 +578,12 @@ export default function GlobalLiquidityDashboard() {
             .then((r) => r.json())
             .catch(() => null),
         ])
-        if (!raw.success) throw new Error(raw.error || '加载失败')
+        if (!raw.success) throw new Error(raw.error || tr(lang, '加载失败'))
         if (cancelled) return
         setData(raw.data)
         if (ana && ana.success) setAnalysis(ana.data as Analysis)
       } catch (e: any) {
-        if (!cancelled) setError(e.message || '网络错误')
+        if (!cancelled) setError(e.message || tr(lang, '网络错误'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -588,9 +593,9 @@ export default function GlobalLiquidityDashboard() {
     }
   }, [reloadKey])
 
-  if (loading) return <LoadingSkeleton type="chart" />
+  if (loading) return <LoadingSkeleton type="chart" lang={lang} />
   if (error) return <ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} />
-  if (!data) return <EmptyState title="暂无数据" />
+  if (!data) return <EmptyState title={tr(lang, '暂无数据')} />
 
   const rrpS = findSeries(data, CODE.rrp)
   const tgaS = findSeries(data, CODE.tga)
@@ -638,7 +643,7 @@ export default function GlobalLiquidityDashboard() {
       <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-5">
         <div className="col-span-2 flex flex-col justify-center gap-1 rounded-md border border-accent/40 bg-accent/10 p-3.5">
           <div className="flex items-center gap-2 text-2xs uppercase tracking-wider text-ink-3">
-            <span>净流动性</span>
+            <span>{tr(lang, '净流动性')}</span>
             {sig && (
               <span
                 className={`rounded-sm border px-1.5 py-px text-2xs font-semibold uppercase ${
@@ -649,18 +654,18 @@ export default function GlobalLiquidityDashboard() {
                       : 'border-line text-ink-3'
                 }`}
               >
-                {REGIME_LABEL[sig.direction] || sig.direction}
+                {tr(lang, REGIME_LABEL[sig.direction] || sig.direction)}
               </span>
             )}
           </div>
           <div className="num text-3xl font-bold leading-none text-accent">
-            {netLast == null ? '--' : fmtTrillion(netLast / 1e6)}
+            {netLast == null ? '--' : fmtTrillion(netLast / 1e6, lang)}
           </div>
           <div className={`num text-xs ${netChangeTone === 'up' ? 'text-up' : netChangeTone === 'down' ? 'text-down' : 'text-ink-3'}`}>
-            周变化{' '}
+            {tr(lang, '周变化 ')}
             {netChange == null
               ? '--'
-              : `${netChange >= 0 ? '+' : ''}${(netChange / 1e6).toFixed(3)} 万亿`}
+              : `${netChange >= 0 ? '+' : ''}${(netChange / 1e6).toFixed(3)}${tr(lang, ' 万亿')}`}
             {cur?.zScore5y != null && (
               <span className="ml-2 text-ink-3">
                 · z {cur.zScore5y.toFixed(2)}
@@ -668,22 +673,22 @@ export default function GlobalLiquidityDashboard() {
             )}
             {cur?.percentile5y != null && (
               <span className="ml-2 text-ink-3">
-                · 5Y 分位 {cur.percentile5y.toFixed(0)}%
+                {tr(lang, '· 5Y 分位 ')}{cur.percentile5y.toFixed(0)}%
               </span>
             )}
           </div>
         </div>
 
         <StatTile
-          label="RRP 规模"
-          value={rrpLast == null ? '--' : fmtTrillion(rrpLast / 1000)}
-          sub={rrpChange != null ? `周 ${rrpChange >= 0 ? '+' : ''}${(rrpChange / 1000).toFixed(3)}T` : undefined}
+          label={tr(lang, 'RRP 规模')}
+          value={rrpLast == null ? '--' : fmtTrillion(rrpLast / 1000, lang)}
+          sub={rrpChange != null ? `${tr(lang, '周 ')}${rrpChange >= 0 ? '+' : ''}${(rrpChange / 1000).toFixed(3)}T` : undefined}
           tone="warn"
         />
         <StatTile
-          label="TGA 余额"
-          value={tgaLast == null ? '--' : fmtTrillion(tgaLast / 1e6)}
-          sub={tgaChange != null ? `周 ${tgaChange >= 0 ? '+' : ''}${(tgaChange / 1e6).toFixed(3)}T` : undefined}
+          label={tr(lang, 'TGA 余额')}
+          value={tgaLast == null ? '--' : fmtTrillion(tgaLast / 1e6, lang)}
+          sub={tgaChange != null ? `${tr(lang, '周 ')}${tgaChange >= 0 ? '+' : ''}${(tgaChange / 1e6).toFixed(3)}T` : undefined}
           tone="down"
         />
         <StatTile
@@ -699,36 +704,36 @@ export default function GlobalLiquidityDashboard() {
             spreadLast == null
               ? undefined
               : spreadLast > 0
-                ? '高于政策底 · 融资偏紧'
-                : '低于政策底 · 融资宽松'
+                ? tr(lang, '高于政策底 · 融资偏紧')
+                : tr(lang, '低于政策底 · 融资宽松')
           }
           tone={spreadLast == null ? 'neutral' : spreadLast > 0 ? 'down' : 'up'}
           accent={spreadLast != null && spreadLast > 0 ? 'red' : 'green'}
         />
         <StatTile
-          label="银行准备金"
-          value={reservesLast == null ? '--' : fmtTrillion(reservesLast / 1e6)}
+          label={tr(lang, '银行准备金')}
+          value={reservesLast == null ? '--' : fmtTrillion(reservesLast / 1e6, lang)}
           sub={
             reservesChange != null
-              ? `周 ${reservesChange >= 0 ? '+' : ''}${(reservesChange / 1e6).toFixed(3)}T`
+              ? `${tr(lang, '周 ')}${reservesChange >= 0 ? '+' : ''}${(reservesChange / 1e6).toFixed(3)}T`
               : undefined
           }
           tone="neutral"
         />
         <StatTile
-          label="M1 同比"
+          label={tr(lang, 'M1 同比')}
           value={msLast?.m1Yoy == null ? '--' : `${msLast.m1Yoy >= 0 ? '+' : ''}${msLast.m1Yoy.toFixed(2)}%`}
-          sub="活钱增速"
+          sub={tr(lang, '活钱增速')}
           tone="info"
         />
         <StatTile
-          label="M2 同比"
+          label={tr(lang, 'M2 同比')}
           value={msLast?.m2Yoy == null ? '--' : `${msLast.m2Yoy >= 0 ? '+' : ''}${msLast.m2Yoy.toFixed(2)}%`}
-          sub="含准储蓄"
+          sub={tr(lang, '含准储蓄')}
           tone="info"
         />
         <StatTile
-          label="M1−M2 剪刀差"
+          label={tr(lang, 'M1−M2 剪刀差')}
           value={
             msLast?.scissors == null
               ? '--'
@@ -738,8 +743,8 @@ export default function GlobalLiquidityDashboard() {
             msLast?.scissors == null
               ? undefined
               : msLast.scissors >= 0
-                ? '资金活化'
-                : '资金躺平 · 通缩预警'
+                ? tr(lang, '资金活化')
+                : tr(lang, '资金躺平 · 通缩预警')
           }
           tone={msLast?.scissors == null ? 'neutral' : msLast.scissors >= 0 ? 'up' : 'down'}
           accent={msLast?.scissors != null && msLast.scissors < 0 ? 'gold' : 'none'}
@@ -748,20 +753,20 @@ export default function GlobalLiquidityDashboard() {
 
       {hasChartData ? (
         <>
-          <MacroCard title="美联储资产负债表 vs 流动性回收 (RRP + TGA)">
-            <FedChart series={data.series} />
+          <MacroCard title={tr(lang, '美联储资产负债表 vs 流动性回收 (RRP + TGA)')}>
+            <FedChart series={data.series} lang={lang} />
             <LegendNote
               items={[
-                { color: t.series[1], label: '美联储总资产（万亿美元）' },
-                { color: t.series[2], label: 'RRP 逆回购 — 越高说明流动性回收越多' },
-                { color: t.series[5], label: 'TGA 账户余额' },
+                { color: t.series[1], label: tr(lang, '美联储总资产（万亿美元）') },
+                { color: t.series[2], label: tr(lang, 'RRP 逆回购 — 越高说明流动性回收越多') },
+                { color: t.series[5], label: tr(lang, 'TGA 账户余额') },
               ]}
             />
           </MacroCard>
 
           {data.netLiquidity && data.netLiquidity.length > 0 && (
             <MacroCard
-              title="净流动性 (美联储总资产 - RRP - TGA)"
+              title={tr(lang, '净流动性 (美联储总资产 - RRP - TGA)')}
               accent={
                 sig?.direction === 'expansion'
                   ? 'green'
@@ -774,13 +779,14 @@ export default function GlobalLiquidityDashboard() {
                 netLiquidity={data.netLiquidity}
                 thresholds={analysis?.thresholds}
                 events={analysis?.liquidityEvents}
+                lang={lang}
               />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                净流动性 = 美联储总资产 - RRP 逆回购 - TGA 账户余额。
+                {tr(lang, '净流动性 = 美联储总资产 - RRP 逆回购 - TGA 账户余额。')}
                 {sig && (
                   <>
                     {' '}
-                    当前体制：
+                    {tr(lang, '当前体制：')}
                     <span
                       className={`font-semibold ${
                         sig.direction === 'expansion'
@@ -790,32 +796,30 @@ export default function GlobalLiquidityDashboard() {
                             : 'text-ink-2'
                       }`}
                     >
-                      {REGIME_LABEL[sig.direction]}
+                      {tr(lang, REGIME_LABEL[sig.direction])}
                     </span>
-                    （{sig.strength === 'strong' ? '强' : sig.strength === 'moderate' ? '中' : '弱'} ·
-                    置信度 {sig.confidence}%）— {sig.statusDesc}
+                    （{sig.strength === 'strong' ? tr(lang, '强') : sig.strength === 'moderate' ? tr(lang, '中') : tr(lang, '弱')} ·
+                    {tr(lang, '置信度 ')}{sig.confidence}%）— {trApi(lang, sig.statusDesc)}
                   </>
                 )}
               </p>
             </MacroCard>
           )}
 
-          <MacroCard title="主要央行资产负债表对比 (基准=100)">
-            <CbComparisonChart series={data.series} />
+          <MacroCard title={tr(lang, '主要央行资产负债表对比 (基准=100)')}>
+            <CbComparisonChart series={data.series} lang={lang} />
             <LegendNote
               items={[
-                { color: t.series[0], label: '美联储' },
-                { color: t.series[1], label: '欧央行' },
-                { color: t.series[2], label: '日央行' },
+                { color: t.series[0], label: tr(lang, '美联储') },
+                { color: t.series[1], label: tr(lang, '欧央行') },
+                { color: t.series[2], label: tr(lang, '日央行') },
               ]}
             />
-            <p className="mt-1.5 text-2xs text-ink-3">
-              以最早共同日期为基准 100，展示相对扩张/收缩幅度（各央行本币计价，未做汇率调整）
-            </p>
+            <p className="mt-1.5 text-2xs text-ink-3">{tr(lang, '以最早共同日期为基准 100，展示相对扩张/收缩幅度（各央行本币计价，未做汇率调整）')}</p>
           </MacroCard>
 
           <MacroCard
-            title="SOFR vs IORB — 回购市场紧张度"
+            title={tr(lang, 'SOFR vs IORB — 回购市场紧张度')}
             badge={
               spreadLast != null ? (
                 <span
@@ -831,51 +835,43 @@ export default function GlobalLiquidityDashboard() {
               ) : undefined
             }
           >
-            <SofrIorbChart series={data.series} />
+            <SofrIorbChart series={data.series} lang={lang} />
             <LegendNote
               items={[
-                { color: t.series[1], label: 'SOFR — 市场实际回购融资成本' },
-                { color: t.series[5], label: 'IORB — 政策利率底（虚线）' },
+                { color: t.series[1], label: tr(lang, 'SOFR — 市场实际回购融资成本') },
+                { color: t.series[5], label: tr(lang, 'IORB — 政策利率底（虚线）') },
               ]}
             />
             <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">
-              两线间距即融资紧张度：IORB 是美联储付给准备金的利率，构成货币市场利率的地板，
-              SOFR 是市场实际成交价。
-              {iorbLast != null && <>当前 IORB {iorbLast.toFixed(2)}%。</>}
-              {' '}SOFR 上穿 IORB（利差转正）说明机构宁可付高于政策底的成本也要借到钱 ——
-              2019 年 9 月的回购危机正是这么起头的。
+              {tr(lang, '两线间距即融资紧张度：IORB 是美联储付给准备金的利率，构成货币市场利率的地板，SOFR 是市场实际成交价。')}
+              {iorbLast != null && <>{tr(lang, '当前 IORB ')}{iorbLast.toFixed(2)}%。</>}
+              {' '}{tr(lang, 'SOFR 上穿 IORB（利差转正）说明机构宁可付高于政策底的成本也要借到钱 —— 2019 年 9 月的回购危机正是这么起头的。')}
             </p>
           </MacroCard>
 
           {hasReserves && (
-            <MacroCard title="银行体系准备金 (Reserve Balances)">
-              <ReservesChart series={data.series} />
-              <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">
-                准备金是银行放贷与回购的「弹药」：水位持续下行并逼近最低充裕水平（LCLoR）时，
-                回购市场会突发抽紧，并立刻反映到 SOFR 上。
-              </p>
+            <MacroCard title={tr(lang, '银行体系准备金 (Reserve Balances)')}>
+              <ReservesChart series={data.series} lang={lang} />
+              <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">{tr(lang, '准备金是银行放贷与回购的「弹药」：水位持续下行并逼近最低充裕水平（LCLoR）时， 回购市场会突发抽紧，并立刻反映到 SOFR 上。')}</p>
             </MacroCard>
           )}
 
           {hasMoneySupply && (
-            <MacroCard title="M1 / M2 同比与剪刀差">
-              <MoneySupplyChart moneySupply={data.moneySupply ?? []} />
+            <MacroCard title={tr(lang, 'M1 / M2 同比与剪刀差')}>
+              <MoneySupplyChart moneySupply={data.moneySupply ?? []} lang={lang} />
               <LegendNote
                 items={[
-                  { color: t.series[1], label: 'M1 同比 — 随时可花的活钱' },
-                  { color: t.series[2], label: 'M2 同比 — 含定期等准储蓄' },
-                  { color: t.series[4], label: '剪刀差 (M1−M2)，转负即资金躺平' },
+                  { color: t.series[1], label: tr(lang, 'M1 同比 — 随时可花的活钱') },
+                  { color: t.series[2], label: tr(lang, 'M2 同比 — 含定期等准储蓄') },
+                  { color: t.series[4], label: tr(lang, '剪刀差 (M1−M2)，转负即资金躺平') },
                 ]}
               />
-              <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">
-                剪刀差 = M1同比 − M2同比。M1 增速快于 M2 说明资金在活化、愿意流通；
-                反之则是钱都存成了定期、不进实体 —— 这是通缩预警链条的第一环。
-              </p>
+              <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">{tr(lang, '剪刀差 = M1同比 − M2同比。M1 增速快于 M2 说明资金在活化、愿意流通； 反之则是钱都存成了定期、不进实体 —— 这是通缩预警链条的第一环。')}</p>
             </MacroCard>
           )}
         </>
       ) : (
-        <EmptyState title="暂无图表数据" />
+        <EmptyState title={tr(lang, '暂无图表数据')} />
       )}
     </div>
   )

@@ -1,4 +1,25 @@
+import { REGIME_EN } from '../i18n/terms'
+import type { Lang } from '../i18n'
+
 export type Dir = -1 | 0 | 1
+
+/** 体制中文/英文标签，供仪表盘与图例按语言取用 */
+export function regimeLabel(lang: Lang, code: string): string {
+  return lang === 'en' ? REGIME_EN[code] ?? REGIME_LABELS[code] ?? code : REGIME_LABELS[code] ?? code
+}
+
+/** 回测指数符号 → 英文名（API 仅提供 nameZh，英文站按符号映射） */
+const INDEX_EN: Record<string, string> = {
+  '^GSPC': 'S&P 500',
+  '^IXIC': 'Nasdaq Composite',
+  '^DJI': 'Dow Jones Industrial Average',
+  '^RUT': 'Russell 2000',
+}
+
+export function indexLabel(lang: Lang, symbol: string, nameZh?: string): string {
+  if (lang === 'en') return INDEX_EN[symbol] ?? symbol
+  return nameZh?.replace('指数', '') || symbol
+}
 
 export const REGIME_LABELS: Record<string, string> = {
   GOLDILOCKS: '金发女孩',

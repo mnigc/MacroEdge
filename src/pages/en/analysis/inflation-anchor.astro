@@ -1,0 +1,88 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import InflationAnchorDashboard from '../../../components/analysis/InflationAnchorDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/analysis/inflation-anchor']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Analysis', href: '/en/analysis' },
+  { label: 'Inflation Anchor' },
+]
+const relatedSearches = PAGE_NAV['/analysis/inflation-anchor'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/analysis/inflation-anchor"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Inflation Expectations Anchor"
+      subtitle="TIPS implied inflation vs the Fed's 2% target"
+    />
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Allocation guide:</strong> deviation &gt; +0.5% → inflation
+        hedges (TIPS / commodities / energy equities); deviation &lt; −0.5% → deflation risk,
+        add long-duration Treasuries; when anchored → normal allocation, watch the direction of
+        real yields.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Inflation expectations anchoring</strong> measures whether market
+        inflation expectations remain stable near the Fed's 2% target. When the anchor loosens,
+        the Fed may be forced into aggressive hikes, triggering asset repricing.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">5Y / 10Y breakeven inflation (TIPS)</strong> — market-implied
+          average annual inflation. 10Y stable near 2% = well anchored; persistently above 2.5%
+          = unanchored expectations.
+        </li>
+        <li>
+          <strong class="text-ink">Real yield (TIPS yield)</strong> — nominal yield minus
+          inflation expectations. Negative real yield = easy money; high real yield = tight money
+          (the “Real Yield Term Structure” chart at upper right shows the 5/10/20/30Y curve).
+        </li>
+        <li>
+          <strong class="text-ink">Deviation (breakeven − Fed target)</strong> — positive =
+          excessive inflation expectations, negative = deflation concerns. Larger deviations
+          raise the probability of a policy pivot; ±0.5% is the policy-response threshold and
+          ±0.8% the de-anchoring boundary.
+        </li>
+        <li>
+          <strong class="text-ink">5Y5Y forward inflation expectations</strong> — derived from
+          2×10Y−5Y, measuring “5-year inflation 5 years ahead”. Cleaner than spot breakevens
+          because it removes the liquidity premium. Above 2.5% = long-term de-anchoring signal.
+        </li>
+        <li>
+          <strong class="text-ink">5Y vs 10Y term structure</strong> — the short end reflects
+          near-term policy, the long end long-run confidence. 5Y &gt; 10Y = greater near-term
+          inflation pressure.
+        </li>
+        <li>
+          <strong class="text-ink">Expected vs realised (CPI YoY gap)</strong> — breakeven
+          premium over realised CPI = the inflation compensation investors demand. A persistently
+          widening premium usually accompanies commodity/cyclical pressure; a negative gap signals
+          low expectations and deflation risk.
+        </li>
+        <li>
+          <strong class="text-ink">Rolling z-score</strong> — 1-year rolling standardised deviation.
+          |Z| &gt; 1 is at the edge of the normal range; |Z| &gt; 2 is considered off-track.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <InflationAnchorDashboard lang="en" client:visible />
+  </div>
+</Layout>

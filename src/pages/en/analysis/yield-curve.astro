@@ -1,0 +1,73 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import YieldCurveRegimeDashboard from '../../../components/analysis/YieldCurveRegimeDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/analysis/yield-curve']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Analysis', href: '/en/analysis' },
+  { label: 'Yield Curve' },
+]
+const relatedSearches = PAGE_NAV['/analysis/yield-curve'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/analysis/yield-curve"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Yield Curve × Macro Regime"
+      subtitle="Cross-analysis of curve shape and the business cycle"
+    />
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Allocation guide:</strong> curve inversion → defensive allocation
+        (Treasuries + gold); steepening → risk assets (equities + credit); flattening → trim
+        long-duration rate-sensitive assets and watch the short end.
+        <span class="text-up">Green vertical lines</span> = shift toward risk-on,
+        <span class="text-down">red vertical lines</span> = shift toward risk-off; watch how the
+        spread evolves from each signal point.
+      </p>
+      <p class="my-1.5">
+        The <strong class="text-ink">yield curve</strong> reflects market expectations for future
+        growth and inflation. Changes in curve shape lead the business cycle by 6–18 months, making
+        them one of the most reliable forward-looking recession indicators.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">10Y−2Y term spread</strong> — core recession gauge. Above 0.5%
+          is normally steep; 0 to −0.3% is flattening; below −0.5% is deep inversion (historical
+          recession signal).
+        </li>
+        <li>
+          <strong class="text-ink">10Y−3M term spread</strong> — more sensitive at the short end.
+          When inverted, banks grow reluctant to lend, and credit contraction accelerates the
+          arrival of recession.
+        </li>
+        <li>
+          <strong class="text-ink">Curve shape (steep / flat / inverted)</strong> — steepening =
+          early recovery, flattening = mid-to-late cycle, inversion = recession approaching.
+        </li>
+        <li>
+          <strong class="text-ink">3M / 2Y / 10Y / 30Y yields</strong> — the short end is driven by
+          Fed policy while the long end reflects growth and inflation expectations. Long yields
+          falling faster than short yields = recession pricing.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <YieldCurveRegimeDashboard lang="en" client:visible />
+  </div>
+</Layout>

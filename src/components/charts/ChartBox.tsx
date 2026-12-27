@@ -1,5 +1,6 @@
 import type { EChartsOption } from 'echarts'
 import { useChart } from './useChart'
+import { tr, type Lang } from '../../i18n'
 
 interface Props {
   option: EChartsOption | null
@@ -23,6 +24,8 @@ function ChartTools({
     const p = (n: number) => String(n).padStart(2, '0')
     return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
   }
+  // ChartTools 仅在客户端渲染，可直接读取 <html lang> 免去逐层传参
+  const lang: Lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'zh'
   const btn =
     'rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-2xs text-ink-3 transition-colors duration-1 ease-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink focus-visible:opacity-100'
 
@@ -53,8 +56,8 @@ function ChartTools({
         type="button"
         onClick={downloadPng}
         className={`pointer-events-auto ${btn}`}
-        title="下载图表图片 (PNG)"
-        aria-label="下载图表图片"
+        title={tr(lang, '下载图表图片 (PNG)')}
+        aria-label={tr(lang, '下载图表图片')}
       >
         PNG
       </button>
@@ -63,8 +66,8 @@ function ChartTools({
           type="button"
           onClick={downloadCsv}
           className={`pointer-events-auto ${btn}`}
-          title="下载图表数据 (CSV)"
-          aria-label="下载图表数据"
+          title={tr(lang, '下载图表数据 (CSV)')}
+          aria-label={tr(lang, '下载图表数据')}
         >
           CSV
         </button>

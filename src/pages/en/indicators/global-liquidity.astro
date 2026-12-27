@@ -1,0 +1,88 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import GlobalLiquidityDashboard from '../../../components/GlobalLiquidityDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/indicators/global-liquidity']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Indicators', href: '/en/indicators' },
+  { label: 'Global Liquidity' },
+]
+const relatedSearches = PAGE_NAV['/indicators/global-liquidity'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/indicators/global-liquidity"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Global Liquidity Monitor"
+      subtitle="Fed balance sheet · RRP · TGA · Net liquidity · Bank reserves · SOFR vs IORB · M1/M2"
+    />
+
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Combined read:</strong> total assets ↑ + RRP ↓ + TGA ↓ + SOFR ↓
+        = abundant liquidity, supportive for risk assets; the reverse calls for caution.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Global liquidity</strong> is the total amount of money in the
+        financial system. Prices rise when money is plentiful and come under pressure when it
+        tightens. This section tracks the core gauges:
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">Fed total assets</strong> — the direct footprint of QE and QT.
+          Balance-sheet expansion (2008, 2020) strongly lifted asset prices; contraction (2022 onward)
+          drains liquidity.
+        </li>
+        <li>
+          <strong class="text-ink">RRP (overnight reverse repo)</strong> — the parking pool for
+          idle cash in the financial system. A high RRP means liquidity is pooled; falling to low
+          levels suggests market cash is getting tighter.
+        </li>
+        <li>
+          <strong class="text-ink">TGA (Treasury General Account)</strong> — the direction of
+          government cash balances is the direction of liquidity: a rising TGA drains market cash
+          (tightening), a falling TGA injects cash (easing).
+        </li>
+        <li>
+          <strong class="text-ink">SOFR vs IORB</strong> — SOFR is the actual traded repo rate,
+          while IORB is the rate the Fed pays on reserves (the “floor” of money-market rates).
+          <strong class="text-ink">The spread between them</strong> is the true measure of funding
+          stress: SOFR crossing above IORB means institutions will pay above the policy floor to
+          borrow cash — exactly how the September 2019 repo crisis began.
+        </li>
+        <li>
+          <strong class="text-ink">Bank reserves</strong> — balances banks hold at the Fed, the
+          “ammunition” for lending and repo. As balances decline toward the lowest comfortable level
+          of reserves (LCLoR), repo markets can tighten abruptly and transmit straight into SOFR.
+        </li>
+        <li>
+          <strong class="text-ink">M1 / M2 wedge</strong> — M1 is money ready to spend; M2 also
+          includes time and quasi-savings deposits. The wedge = M1 YoY − M2 YoY; a
+          <strong class="text-ink">negative turn</strong> means cash is sitting idle rather than
+          circulating, the first link in the deflation warning chain.
+        </li>
+        <li>
+          <strong class="text-ink">Major central bank balance sheets</strong> — indexed to 100
+          for a side-by-side comparison of relative easing/tightening pace at the Fed, ECB and BoJ.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <GlobalLiquidityDashboard lang="en" client:visible />
+  </div>
+</Layout>

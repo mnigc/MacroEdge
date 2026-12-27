@@ -1,0 +1,71 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import CreditStressDashboard from '../../../components/analysis/CreditStressDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/analysis/credit-stress']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Analysis', href: '/en/analysis' },
+  { label: 'Credit Stress' },
+]
+const relatedSearches = PAGE_NAV['/analysis/credit-stress'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/analysis/credit-stress"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Credit–Rate Cross Stress"
+      subtitle="Widening spreads × falling yields = recession signal"
+    />
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Allocation guide:</strong> BBB spread &gt; 2.5% plus falling
+        yields → risk-off mode (Treasuries + gold), trim credit; narrowing spreads plus stable
+        yields → early credit repair, high yield can be accumulated; stable low spreads → normal
+        allocation to earn the credit premium.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Credit–rate cross stress</strong> monitors the credit and rates
+        markets together. Simultaneous deterioration in both is the strongest recession signal:
+        widening credit spreads plus falling yields means capital is fleeing risk assets into
+        Treasuries.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">BBB investment-grade spread</strong> — credit market thermometer.
+          Below 1.5% is easy, 1.5–2.5% normal, above 2.5% strained, above 4% crisis.
+        </li>
+        <li>
+          <strong class="text-ink">HY high-yield spread</strong> — junk-bond spreads reflect
+          funding stress at the most vulnerable firms. HY &gt; 8% means the market is pricing
+          widespread defaults.
+        </li>
+        <li>
+          <strong class="text-ink">AAA spread</strong> — highest-quality corporate spread;
+          comparing it with BBB shows whether credit tiering is intensifying.
+        </li>
+        <li>
+          <strong class="text-ink">10Y / 2Y Treasury yields</strong> — the rate backdrop. Falling
+          yields + widening spreads = classic recession pattern; rising yields + widening spreads
+          = contractionary credit tightening.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <CreditStressDashboard lang="en" client:visible />
+  </div>
+</Layout>

@@ -1,0 +1,119 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import CpiDashboard from '../../../components/CpiDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/indicators/cpi']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Indicators', href: '/en/indicators' },
+  { label: 'CPI Inflation Data' },
+]
+const relatedSearches = PAGE_NAV['/indicators/cpi'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/indicators/cpi"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="CPI · Inflation Data"
+      subtitle="CPI / Core CPI / PCE / Core PCE / PPI · inflation thermometer and the Fed reaction function"
+    />
+
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">What we monitor:</strong> the full suite of US price indexes —
+        <strong class="text-ink">CPI</strong> (consumer prices),
+        <strong class="text-ink">Core CPI</strong> (excluding food and energy),
+        <strong class="text-ink">PCE</strong> (personal consumption expenditures, the Fed’s official target gauge),
+        and <strong class="text-ink">PPI</strong> (producer prices, leading CPI by 1–2 quarters).
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">CPI</strong> (Consumer Price Index) is the most closely watched
+        inflation print, but the <strong class="text-ink">Fed’s policy anchor is core PCE at 2%</strong>,
+        not CPI. The two indexes differ in weights, coverage and methodology: CPI uses fixed weights
+        covering about 80% of consumer spending, while PCE uses dynamic weights and broader coverage
+        (including employer-paid insurance). PCE YoY typically runs 0.3–0.5 pp below CPI YoY.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">Headline CPI YoY</strong> — inflation thermometer.
+          Sustained readings above 3% are elevated; above 5% tend to trigger aggressive tightening.
+          The June 2022 peak of 9.1% was a 40-year high.
+        </li>
+        <li>
+          <strong class="text-ink">Core CPI YoY</strong> — strips out food and energy noise to
+          reveal the more persistent inflation trend. The Fed watches core CPI turning points closely.
+        </li>
+        <li>
+          <strong class="text-ink">PCE YoY / Core PCE YoY</strong> — the Fed’s policy anchor.
+          A sustained deviation of core PCE from 2% implies the Fed must hike or cut.
+        </li>
+        <li>
+          <strong class="text-ink">PPI YoY</strong> — factory-gate prices, leading CPI by 1–2 quarters.
+          Rising PPI means higher CPI is on the way: an early warning.
+        </li>
+        <li>
+          <strong class="text-ink">CPI vs PCE gap</strong> — typically PCE YoY − CPI YoY ≈ −0.3 to −0.5%.
+          An abnormal widening points to structural change (weighting differences in healthcare and
+          insurance are the largest driver).
+        </li>
+        <li>
+          <strong class="text-ink">5Y5Y forward inflation expectations</strong> — the market’s
+          expected 5-year inflation starting 5 years ahead; see the
+          <a href="/en/analysis/inflation-anchor" class="text-accent hover:underline">Inflation Expectations Anchor</a>
+          page. Readings above 2.5% are treated as a sign of unanchored long-term expectations.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <CpiDashboard lang="en" client:visible />
+
+    <section class="stagger mt-3 rounded-lg border border-line bg-surface p-4">
+      <h2 class="text-2xs font-bold uppercase tracking-widest text-ink-3">FAQ</h2>
+      <dl class="mt-2.5 space-y-3 text-xs leading-relaxed text-ink-2">
+        <div>
+          <dt class="font-semibold text-ink">What is the difference between headline CPI and core CPI?</dt>
+          <dd class="mt-1 text-ink-2">
+            Headline CPI includes food and energy (volatile); core CPI excludes them (smoother).
+            Use headline CPI for short-term moves and core CPI for the underlying trend.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-semibold text-ink">Why does the Fed target PCE rather than CPI?</dt>
+          <dd class="mt-1 text-ink-2">
+            PCE has broader coverage (including employer-paid insurance) and dynamically adjusted
+            weights that capture consumer substitution, making it closer to “actual spending” inflation.
+            The Fed formally anchors core PCE at 2%.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-semibold text-ink">How are PPI and CPI related?</dt>
+          <dd class="mt-1 text-ink-2">
+            PPI measures factory-gate prices; CPI measures prices paid by consumers. Rising PPI
+            raises business costs, which are passed through to CPI after 1–2 quarters. PPI leads CPI.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-semibold text-ink">How high is “high” inflation?</dt>
+          <dd class="mt-1 text-ink-2">
+            The Fed’s target is 2% core PCE. Headline CPI YoY below 3% is contained, 3–5% elevated,
+            and above 5% severe. During the 1970s US stagflation, CPI YoY reached 14.8% (March 1980).
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</Layout>

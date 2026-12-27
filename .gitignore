@@ -45,6 +45,7 @@ wrangler.toml.bak
 .kilo/
 .opencode/
 .workbuddy-ai/
+.chrome-cdp-tmp/
 
 # Python
 __pycache__/

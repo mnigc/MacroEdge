@@ -1,0 +1,79 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import { RegimeDetailDashboard } from '../../../components/signals/RegimeDetailDashboard'
+
+const description =
+  'Weighted six-dimension signal mapping from CFNAI, CPI, Fed Funds, VIX, BBB credit spread and 10Y−2Y term spread to six regimes: Goldilocks, Risk-On, Overheat, Stagflation, Risk-Off and Recovery.'
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: 'Macro Regime Assessment Dataset',
+  description,
+  keywords: 'macro regime, CFNAI, CPI, VIX, credit spread, term spread, recession, Goldilocks, stagflation, asset allocation',
+  creator: { '@type': 'Organization', name: 'Economy Manual' },
+  distribution: { '@type': 'DataDownload', encodingFormat: 'text/html' },
+  variableMeasured: [
+    { '@type': 'PropertyValue', name: 'CFNAI', unitText: 'index' },
+    { '@type': 'PropertyValue', name: 'CPI YoY', unitText: 'percent' },
+    { '@type': 'PropertyValue', name: 'VIX', unitText: 'index' },
+    { '@type': 'PropertyValue', name: 'BBB OAS', unitText: 'percent' },
+    { '@type': 'PropertyValue', name: 'T10Y2Y', unitText: 'percent' },
+  ],
+  temporalCoverage: '1970-01-01/..',
+}
+
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Signals', href: '/en/signal-board' },
+  { label: 'Macro Regime' },
+]
+---
+
+<Layout
+  title="Macro Regime - MACRO EDGE"
+  description={description}
+  canonical="/signals/regime"
+  jsonLd={jsonLd}
+  breadcrumb={breadcrumb}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Macro Regime Assessment"
+      subtitle="CFNAI · CPI · Fed Funds · VIX · credit spreads · yield curve · live regime detection and historical backtest"
+    />
+
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Overall assessment:</strong> weighted indicator scores are mapped via a decision tree to one of six regimes (Goldilocks, Risk-On, Overheat, Stagflation, Risk-Off, Recovery).
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Macro regime</strong> is a composite judgement of the economic cycle. Asset performance differs sharply across regimes: Goldilocks favours equities, stagflation favours real assets, and risk-off favours Treasuries and gold.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">CFNAI (Chicago Fed National Activity Index)</strong> — growth momentum. Above zero signals expansion; below −0.7 signals recession risk.
+        </li>
+        <li>
+          <strong class="text-ink">CPI YoY</strong> — inflation gauge. Below 3% contained, 3–5% elevated, above 5% severe.
+        </li>
+        <li>
+          <strong class="text-ink">VIX</strong> — market fear gauge. Below 20 calm, 20–30 elevated, above 30 panic.
+        </li>
+        <li>
+          <strong class="text-ink">BBB credit spread</strong> — credit-market stress. Below 1.5% easy, above 2.5% tight.
+        </li>
+        <li>
+          <strong class="text-ink">10Y−2Y term spread</strong> — leading recession indicator. Deep inversion (below −0.5%) has historically preceded recessions.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <RegimeDetailDashboard lang="en" client:visible />
+  </div>
+</Layout>

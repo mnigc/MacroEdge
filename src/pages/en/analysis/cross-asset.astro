@@ -1,0 +1,76 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import CrossAssetDashboard from '../../../components/analysis/CrossAssetDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/analysis/cross-asset']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Analysis', href: '/en/analysis' },
+  { label: 'Cross-Asset Correlation' },
+]
+const relatedSearches = PAGE_NAV['/analysis/cross-asset'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/analysis/cross-asset"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Cross-Asset Correlation Matrix"
+      subtitle="Detecting shifts in dynamic correlation and diversification"
+    />
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Allocation guide:</strong> correlations spiking across most pairs
+        → diversification has failed, trim exposure and raise cash; Treasuries regaining negative
+        correlation with risk assets → diversification works, normal allocation; strengthening
+        positive correlation between real yields and VIX → monetary policy dominates, watch the
+        direction of rates closely.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Cross-asset linkage</strong> tracks how correlations between asset
+        classes change. Correlations are stable in normal markets but spike sharply in crises
+        (“everything falls together”), rendering diversification ineffective.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">Treasury–BBB spread correlation</strong> — positive = normal
+          market; negative = flight-to-quality flows out of credit into Treasuries. An abrupt
+          shift signals a market-structure change.
+        </li>
+        <li>
+          <strong class="text-ink">Treasury–HY spread correlation</strong> — similar to BBB but
+          more sensitive; a deepening negative correlation indicates intensifying credit panic.
+        </li>
+        <li>
+          <strong class="text-ink">Treasury–VIX correlation</strong> — positive = Treasuries and
+          fear rising together (classic flight to quality); negative = diverging market sentiment.
+        </li>
+        <li>
+          <strong class="text-ink">Real yield–VIX correlation</strong> — measures the link between
+          monetary policy and market fear. Strong positive correlation = tightening directly
+          hits risk appetite.
+        </li>
+        <li>
+          <strong class="text-ink">Rolling windows (63D / 252D)</strong> — short windows capture
+          sudden events, long windows reflect structural shifts. A wide gap between them points
+          to a short-term shock versus a longer-term trend.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <CrossAssetDashboard lang="en" client:visible />
+  </div>
+</Layout>

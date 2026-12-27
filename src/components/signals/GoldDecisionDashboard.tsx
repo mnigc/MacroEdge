@@ -1,3 +1,5 @@
+import { tr, type Lang } from '../../i18n'
+import { trApi } from '../../i18n/apiText'
 import { useEffect, useMemo, useState } from 'react'
 import type { EChartsOption } from 'echarts'
 import { ResponsiveChartBox } from '../charts/ChartBox'
@@ -175,6 +177,7 @@ function buildResidSpans(
  * ±2σ 阈值线与持续偏离背景区段仍挂在 z 线上。 */
 function buildResidFactorOption(
   t: ChartTheme,
+  lang: Lang,
   resid: { series: Data['residSeries']; areas: unknown[][]; start: number },
   contribKey: 'contribDfii' | 'contribDxy',
   barLabel: string,
@@ -187,7 +190,7 @@ function buildResidFactorOption(
     tooltip: chartTooltip(t, {
       valueFormatter: (v: any) => (v == null ? '--' : Number(v).toFixed(2)),
     }),
-    legend: chartLegend(t, ['残差 z（总）', barLabel]),
+    legend: chartLegend(t, [tr(lang, '残差 z（总）'), barLabel]),
     grid: chartGrid({ top: 32, bottom: 32 }),
     xAxis: categoryAxis(t, series.map((p) => p.date)),
     yAxis: [
@@ -196,13 +199,13 @@ function buildResidFactorOption(
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'left' },
       }),
       rightValueAxis(t, {
-        name: '贡献',
+        name: tr(lang, '贡献'),
         nameTextStyle: { color: t.text3, fontSize: 10, align: 'right' },
       }),
     ],
     dataZoom: [chartDataZoom(t, { start, end: 100 })],
     series: [
-      lineSeries('残差 z（总）', series.map((p) => p.z), t.warn, {
+      lineSeries(tr(lang, '残差 z（总）'), series.map((p) => p.z), t.warn, {
         lineStyle: { width: 1.5, color: t.warn },
         itemStyle: { color: t.warn },
         z: 5,
@@ -229,7 +232,7 @@ function buildResidFactorOption(
 
 /* --------------------------------------------------------------------------- */
 
-function SignalPanel({ signal }: { signal: Data['signal'] }) {
+function SignalPanel({ signal, lang }: { signal: Data['signal']; lang: Lang }) {
   const tone =
     signal.direction === 'bullish'
       ? 'text-up'
@@ -247,17 +250,17 @@ function SignalPanel({ signal }: { signal: Data['signal'] }) {
     <MacroCard accent={accent} padding="lg">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-ink">{signal.title}</h2>
+          <h2 className="text-lg font-semibold text-ink">{trApi(lang, signal.title)}</h2>
           <p className="mt-0.5 text-2xs text-ink-3">
-            更新 {signal.updatedAt} · 研究参考，非投资建议
+            {tr(lang, '更新 ')}{signal.updatedAt}{tr(lang, ' · 研究参考，非投资建议')}
           </p>
         </div>
         <div className="flex flex-wrap items-baseline gap-3">
           <span className={`num text-2xl font-bold ${tone}`}>
-            {DIR_LABEL[signal.direction]}
+            {tr(lang, DIR_LABEL[signal.direction])}
           </span>
           <span className="text-xs text-ink-3">
-            信号强度 {STRENGTH_LABEL[signal.strength]} · 置信度{' '}
+            {tr(lang, '信号强度 ')}{tr(lang, STRENGTH_LABEL[signal.strength])}{tr(lang, ' · 置信度')}{' '}
             <span className="num">{signal.confidence}%</span>
           </span>
         </div>
@@ -265,19 +268,19 @@ function SignalPanel({ signal }: { signal: Data['signal'] }) {
 
       <div className="mt-4">
         <div>
-          <h3 className="mb-1 text-xs font-semibold text-ink-3">证据链</h3>
+          <h3 className="mb-1 text-xs font-semibold text-ink-3">{tr(lang, '证据链')}</h3>
           <ul className="list-disc space-y-0.5 pl-4 text-xs leading-relaxed text-ink-2">
             {signal.evidence.map((e, i) => (
-              <li key={i}>{e}</li>
+              <li key={i}>{trApi(lang, e)}</li>
             ))}
           </ul>
         </div>
         {signal.counterEvidence.length > 0 && (
           <div className="mt-3">
-            <h3 className="mb-1 text-xs font-semibold text-ink-3">反向证据</h3>
+            <h3 className="mb-1 text-xs font-semibold text-ink-3">{tr(lang, '反向证据')}</h3>
             <ul className="list-disc space-y-0.5 pl-4 text-xs leading-relaxed text-down">
               {signal.counterEvidence.map((e, i) => (
-                <li key={i}>{e}</li>
+                <li key={i}>{trApi(lang, e)}</li>
               ))}
             </ul>
           </div>
@@ -287,7 +290,7 @@ function SignalPanel({ signal }: { signal: Data['signal'] }) {
       {signal.historical.length > 0 && (
         <div className="mt-4">
           <h3 className="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-            历史回测（信号出现后 60 日）
+            {tr(lang, '历史回测（信号出现后 60 日）')}
           </h3>
           <div className="flex flex-col gap-1.5">
             {signal.historical.map((h, i) => {
@@ -303,10 +306,10 @@ function SignalPanel({ signal }: { signal: Data['signal'] }) {
               const lowSample = h.n < 5
               const expLabel =
                 expected === 'bullish'
-                  ? '预期看多'
+                  ? tr(lang, '预期看多')
                   : expected === 'bearish'
-                    ? '预期看空'
-                    : '方向中性'
+                    ? tr(lang, '预期看空')
+                    : tr(lang, '方向中性')
               const expColor =
                 expected === 'bullish'
                   ? 'text-up'
@@ -324,18 +327,18 @@ function SignalPanel({ signal }: { signal: Data['signal'] }) {
                     lowSample ? 'opacity-70' : '',
                   ].join(' ')}
                 >
-                  <span className="font-medium text-ink-2">{h.label}</span>
+                  <span className="font-medium text-ink-2">{trApi(lang, h.label)}</span>
                   <span className={`text-2xs ${expColor}`}>
                     {expLabel}
                   </span>
                   {!aligned && (
                     <span className="rounded-sm border border-warn/60 px-1 text-2xs text-warn">
-                      ⚠ 实际方向与预期相反
+                      {tr(lang, '⚠ 实际方向与预期相反')}
                     </span>
                   )}
                   {lowSample && (
                     <span className="rounded-sm border border-line px-1 text-2xs text-ink-3">
-                      样本少
+                      {tr(lang, '样本少')}
                     </span>
                   )}
                   <span className="flex items-baseline gap-1.5">
@@ -347,10 +350,10 @@ function SignalPanel({ signal }: { signal: Data['signal'] }) {
                       {fmtPct(h.median)}
                     </strong>
                     <span className="text-2xs text-ink-3">
-                      胜率 <span className="num">{fmtPct(h.winRate)}</span>
+                      {tr(lang, '胜率 ')}<span className="num">{fmtPct(h.winRate)}</span>
                     </span>
                     <span className="text-2xs text-ink-3">
-                      · <span className="num">{h.n}</span> 次
+                      · <span className="num">{h.n}</span>{tr(lang, ' 次')}
                     </span>
                   </span>
                 </div>
@@ -368,40 +371,42 @@ function StudyTable({
   study,
   expected,
   triggerHint,
+  lang,
 }: {
   title: string
   study: Study
   expected: 'bullish' | 'bearish' | 'neutral'
   triggerHint: string
+  lang: Lang
 }) {
   const rows = useMemo(() => Object.entries(study?.horizons ?? {}), [study])
   if (!study || study.nEvents === 0 || rows.length === 0) return null
 
   const sampleMaturity =
     study.nEvents >= 12
-      ? { label: '成熟', tone: 'text-up border-up/40 bg-up/5' }
+      ? { label: tr(lang, '成熟'), tone: 'text-up border-up/40 bg-up/5' }
       : study.nEvents >= 5
-        ? { label: '积累中', tone: 'text-warn border-warn/40 bg-warn/5' }
-        : { label: '观察期', tone: 'text-ink-3 border-line bg-surface-2' }
+        ? { label: tr(lang, '积累中'), tone: 'text-warn border-warn/40 bg-warn/5' }
+        : { label: tr(lang, '观察期'), tone: 'text-ink-3 border-line bg-surface-2' }
 
   const expLabel =
     expected === 'bullish'
-      ? '预期看多（回归向上）'
+      ? tr(lang, '预期看多（回归向上）')
       : expected === 'bearish'
-        ? '预期看空（回归向下）'
-        : '方向中性（相关性失效，无方向含义）'
+        ? tr(lang, '预期看空（回归向下）')
+        : tr(lang, '方向中性（相关性失效，无方向含义）')
 
   const columns: Column<[string, HorizonStat]>[] = [
-    { key: 'h', header: '窗口', render: ([h]) => `${h} 日` },
+    { key: 'h', header: tr(lang, '窗口'), render: ([h]) => `${h}${tr(lang, ' 日')}` },
     {
       key: 'n',
-      header: '样本',
+      header: tr(lang, '样本'),
       numeric: true,
       render: ([, s]) =>
         s.n < 5 ? (
           <span
             className="inline-flex rounded-sm border border-warn/40 bg-warn/5 px-1 text-2xs text-warn"
-            title="样本量低，置信度有限"
+            title={tr(lang, '样本量低，置信度有限')}
           >
             {s.n}
           </span>
@@ -411,7 +416,7 @@ function StudyTable({
     },
     {
       key: 'win',
-      header: '胜率',
+      header: tr(lang, '胜率'),
       numeric: true,
       render: ([, s]) => (
         <span className="inline-flex w-20 flex-col items-stretch gap-1">
@@ -424,7 +429,7 @@ function StudyTable({
     },
     {
       key: 'median',
-      header: '中位数',
+      header: tr(lang, '中位数'),
       numeric: true,
       render: ([, s]) => (
         <span className={s.median >= 0 ? 'text-up' : 'text-down'}>
@@ -434,7 +439,7 @@ function StudyTable({
     },
     {
       key: 'mean',
-      header: '均值',
+      header: tr(lang, '均值'),
       numeric: true,
       render: ([, s]) => (
         <span className={s.mean >= 0 ? 'text-up' : 'text-down'}>
@@ -444,7 +449,7 @@ function StudyTable({
     },
     {
       key: 'consistency',
-      header: '方向',
+      header: tr(lang, '方向'),
       numeric: true,
       render: ([, s]) => {
         const actual =
@@ -459,26 +464,26 @@ function StudyTable({
           return (
             <span
               className={`${base} border-warn/50 bg-warn/5 text-warn`}
-              title="实际方向与模型预期相反（窗口内中位数）"
+              title={tr(lang, '实际方向与模型预期相反（窗口内中位数）')}
             >
-              ⚠ 相反
+              {tr(lang, '⚠ 相反')}
             </span>
           )
         if (expected === 'neutral')
           return (
-            <span className={`${base} border-line text-ink-3`} title="相关性失效，无方向含义">
+            <span className={`${base} border-line text-ink-3`} title={tr(lang, '相关性失效，无方向含义')}>
               —
             </span>
           )
         if (s.n < 5)
           return (
-            <span className={`${base} border-line text-ink-3`} title="样本不足，方向仅供参考">
-              ~ 观察
+            <span className={`${base} border-line text-ink-3`} title={tr(lang, '样本不足，方向仅供参考')}>
+              {tr(lang, '~ 观察')}
             </span>
           )
         return (
-          <span className={`${base} border-up/40 bg-up/5 text-up`} title="实际方向与模型预期一致">
-            ✓ 一致
+          <span className={`${base} border-up/40 bg-up/5 text-up`} title={tr(lang, '实际方向与模型预期一致')}>
+            {tr(lang, '✓ 一致')}
           </span>
         )
       },
@@ -503,7 +508,7 @@ function StudyTable({
         <h3 className="text-xs font-semibold text-ink-2">
           {title}
           <span className="num ml-1 text-ink-3">
-            （{study.nEvents} 次事件）
+            {lang === 'en' ? `(${study.nEvents} events)` : `（${study.nEvents} 次事件）`}
           </span>
         </h3>
         <span
@@ -520,14 +525,14 @@ function StudyTable({
         stickyFirst
         caption={
           study.nEvents < 5
-            ? '样本量低于 5，结果仅供观察，可能由离群单事件主导，置信度有限。'
+            ? tr(lang, '样本量低于 5，结果仅供观察，可能由离群单事件主导，置信度有限。')
             : study.nEvents < 12
-              ? '样本量 5-12，方向性提示可参考，建议继续积累。'
+              ? tr(lang, '样本量 5-12，方向性提示可参考，建议继续积累。')
               : undefined
         }
       />
       <p className="mt-1 text-2xs leading-relaxed text-ink-3">
-        触发规则：{triggerHint}
+        {tr(lang, '触发规则：')}{triggerHint}
       </p>
     </div>
   )
@@ -557,7 +562,7 @@ const TABS: { key: TabKey; label: string; desc: string }[] = [
   },
 ]
 
-export function GoldDecisionDashboard() {
+export function GoldDecisionDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const [data, setData] = useState<Data | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -574,9 +579,9 @@ export function GoldDecisionDashboard() {
       .then((j) => {
         if (!alive) return
         if (j.success) setData(j.data)
-        else setError(j.error || '加载失败')
+        else setError(j.error || tr(lang, '加载失败'))
       })
-      .catch((e: any) => alive && setError(e.message || '加载失败'))
+      .catch((e: any) => alive && setError(e.message || tr(lang, '加载失败')))
       .finally(() => alive && setLoading(false))
     return () => {
       alive = false
@@ -591,7 +596,7 @@ export function GoldDecisionDashboard() {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t),
-      legend: chartLegend(t, ['金价 (USD/oz)', 'DXY']),
+      legend: chartLegend(t, [tr(lang, '金价 (USD/oz)'), 'DXY']),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, data.priceChart.map((p) => p.date)),
       yAxis: [
@@ -607,7 +612,7 @@ export function GoldDecisionDashboard() {
       dataZoom: [chartDataZoom(t, { start: defaultStart, end: 100 })],
       series: [
         lineSeries(
-          '金价 (USD/oz)',
+          tr(lang, '金价 (USD/oz)'),
           data.priceChart.map((p) => p.gold),
           t.series[2],
           { lineStyle: { width: 1.3, color: t.series[2] } },
@@ -630,7 +635,7 @@ export function GoldDecisionDashboard() {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t),
-      legend: chartLegend(t, ['金价 (USD/oz)', '实际利率 DFII10 %']),
+      legend: chartLegend(t, [tr(lang, '金价 (USD/oz)'), tr(lang, '实际利率 DFII10 %')]),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, data.priceChart.map((p) => p.date)),
       yAxis: [
@@ -652,13 +657,13 @@ export function GoldDecisionDashboard() {
       dataZoom: [chartDataZoom(t, { start: defaultStart, end: 100 })],
       series: [
         lineSeries(
-          '金价 (USD/oz)',
+          tr(lang, '金价 (USD/oz)'),
           data.priceChart.map((p) => p.gold),
           t.series[2],
           { lineStyle: { width: 1.3, color: t.series[2] } },
         ),
         lineSeries(
-          '实际利率 DFII10 %',
+          tr(lang, '实际利率 DFII10 %'),
           data.priceChart.map((p) => p.dfii10),
           t.series[0],
           {
@@ -683,20 +688,20 @@ export function GoldDecisionDashboard() {
       tooltip: chartTooltip(t, {
         valueFormatter: (v: any) => (v == null ? '--' : Number(v).toFixed(3)),
       }),
-      legend: chartLegend(t, ['20 日', '60 日', '120 日']),
+      legend: chartLegend(t, [tr(lang, '20 日'), tr(lang, '60 日'), tr(lang, '120 日')]),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, data.corrChart.s60.map((p) => p.date)),
       yAxis: valueAxis(t, { min: -1, max: 1, scale: false }),
       dataZoom: [chartDataZoom(t, { start: defaultStart, end: 100 })],
       series: [
         lineSeries(
-          '20 日',
+          tr(lang, '20 日'),
           data.corrChart.s20.map((p) => p.value),
           t.series[2],
           { lineStyle: { width: 1.2, color: t.series[2] } },
         ),
         lineSeries(
-          '60 日',
+          tr(lang, '60 日'),
           data.corrChart.s60.map((p) => p.value),
           t.series[1],
           {
@@ -708,12 +713,12 @@ export function GoldDecisionDashboard() {
               data: (data.bandSwitches ?? [])
                 .filter((s) => s.to === 'broken' || s.to === 'positive')
                 .slice(-10)
-                .map((s) => eventLine(s.date, t.warn, BAND_LABEL_ZH[s.to] ?? s.to)),
+                .map((s) => eventLine(s.date, t.warn, tr(lang, BAND_LABEL_ZH[s.to] ?? s.to))),
             },
           },
         ),
         lineSeries(
-          '120 日',
+          tr(lang, '120 日'),
           data.corrChart.s120.map((p) => p.value),
           t.series[0],
           { lineStyle: { width: 1.2, color: t.series[0] } },
@@ -731,33 +736,33 @@ export function GoldDecisionDashboard() {
       tooltip: chartTooltip(t, {
         valueFormatter: (v: any) => (v == null ? '--' : Number(v).toFixed(3)),
       }),
-      legend: chartLegend(t, ['20 日', '60 日', '120 日']),
+      legend: chartLegend(t, [tr(lang, '20 日'), tr(lang, '60 日'), tr(lang, '120 日')]),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, data.corrIrrChart.s60.map((p) => p.date)),
       yAxis: valueAxis(t, { min: -1, max: 1, scale: false }),
       dataZoom: [chartDataZoom(t, { start: defaultStart, end: 100 })],
       series: [
         lineSeries(
-          '20 日',
+          tr(lang, '20 日'),
           data.corrIrrChart.s20.map((p) => p.value),
           t.series[2],
           { lineStyle: { width: 1.2, color: t.series[2] } },
         ),
         lineSeries(
-          '60 日',
+          tr(lang, '60 日'),
           data.corrIrrChart.s60.map((p) => p.value),
           t.series[0],
           {
             lineStyle: { width: 1.4, color: t.series[0] },
             markLine: markLine([
-              thresholdLine(-0.7, t.text3, '−0.7 长期均值'),
-              thresholdLine(-0.4, t.warn, '−0.4 失锚警戒'),
+              thresholdLine(-0.7, t.text3, tr(lang, '−0.7 长期均值')),
+              thresholdLine(-0.4, t.warn, tr(lang, '−0.4 失锚警戒')),
               thresholdLine(0, t.up, '0'),
             ]),
           },
         ),
         lineSeries(
-          '120 日',
+          tr(lang, '120 日'),
           data.corrIrrChart.s120.map((p) => p.value),
           t.series[1],
           { lineStyle: { width: 1.2, color: t.series[1] } },
@@ -811,7 +816,7 @@ export function GoldDecisionDashboard() {
           'box-shadow: 0 8px 24px rgba(0,0,0,0.35); border-radius: 5px; max-height: 300px; overflow-y: auto;',
         valueFormatter: (v: any) => (v == null ? '--' : `${(Number(v) * 100).toFixed(2)}%`),
       }),
-      legend: chartLegend(t, ['50% 分位带 (Q25–Q75)', '中位收益', '历史点 (60D 收益)']),
+      legend: chartLegend(t, [tr(lang, '50% 分位带 (Q25–Q75)'), tr(lang, '中位收益'), tr(lang, '历史点 (60D 收益)')]),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, xLabels, {
         name: xName,
@@ -820,7 +825,7 @@ export function GoldDecisionDashboard() {
         nameTextStyle: { color: t.text3, fontSize: 10 },
       }),
       yAxis: valueAxis(t, {
-        name: '金价 60D 收益',
+        name: tr(lang, '金价 60D 收益'),
         nameTextStyle: { color: t.text3, fontSize: 10 },
         axisLabel: {
           color: t.text3,
@@ -831,7 +836,7 @@ export function GoldDecisionDashboard() {
       }),
       series: [
         {
-          name: '50% 分位带 (Q25–Q75)',
+          name: tr(lang, '50% 分位带 (Q25–Q75)'),
           type: 'custom',
           zIndex: 1,
           tooltip: { show: false },
@@ -854,7 +859,7 @@ export function GoldDecisionDashboard() {
           data: bins.map((b, i) => [i, b.q25, b.q75]),
         },
         {
-          name: '中位收益',
+          name: tr(lang, '中位收益'),
           type: 'line',
           data: medianLine,
           smooth: 0.3,
@@ -865,7 +870,7 @@ export function GoldDecisionDashboard() {
           z: 3,
         },
         {
-          name: '历史点 (60D 收益)',
+          name: tr(lang, '历史点 (60D 收益)'),
           type: 'scatter',
           data: pts,
           symbolSize: 4,
@@ -875,7 +880,7 @@ export function GoldDecisionDashboard() {
         ...(sd.latest && latestBin != null
           ? [
               {
-                name: '当前',
+                name: tr(lang, '当前'),
                 type: 'scatter',
                 data: [[xLabels[latestBin], sd.latest.y]],
                 symbolSize: 16,
@@ -897,13 +902,13 @@ export function GoldDecisionDashboard() {
   }
 
   const scatterDfiiOption = useMemo<EChartsOption | null>(
-    () => (data ? buildScatterOption(data.scatterData, '实际利率 DFII10 %', t.series[0]) : null),
+    () => (data ? buildScatterOption(data.scatterData, tr(lang, '实际利率 DFII10 %'), t.series[0]) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, t],
   )
 
   const scatterDxyOption = useMemo<EChartsOption | null>(
-    () => (data?.scatterDxy ? buildScatterOption(data.scatterDxy, '美元指数 DXY', t.series[1]) : null),
+    () => (data?.scatterDxy ? buildScatterOption(data.scatterDxy, tr(lang, '美元指数 DXY'), t.series[1]) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, t],
   )
@@ -930,14 +935,15 @@ export function GoldDecisionDashboard() {
     }
   }, [data, t])
 
-  const residDfiiOption = useMemo<EChartsOption | null>(
+  const           residDfiiOption = useMemo<EChartsOption | null>(
     () =>
       residBase
         ? buildResidFactorOption(
             t,
+            lang,
             residBase,
             'contribDfii',
-            'DFII10 贡献',
+            tr(lang, 'DFII10 贡献'),
             t.downSoft,
             t.upSoft,
           )
@@ -951,9 +957,10 @@ export function GoldDecisionDashboard() {
       residBase
         ? buildResidFactorOption(
             t,
+            lang,
             residBase,
             'contribDxy',
-            'DXY 动量贡献',
+            tr(lang, 'DXY 动量贡献'),
             t.down,
             t.up,
           )
@@ -971,20 +978,20 @@ export function GoldDecisionDashboard() {
       tooltip: chartTooltip(t, {
         valueFormatter: (v: any) => (v == null ? '--' : `${(v * 100).toFixed(2)}%`),
       }),
-      legend: chartLegend(t, ['20D 动量', '60D 动量']),
+      legend: chartLegend(t, [tr(lang, '20D 动量'), tr(lang, '60D 动量')]),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, data.momentumChart.m20.map((p) => p.date)),
       yAxis: valueAxis(t),
       dataZoom: [chartDataZoom(t, { start: defaultStart, end: 100 })],
       series: [
         lineSeries(
-          '20D 动量',
+          tr(lang, '20D 动量'),
           data.momentumChart.m20.map((p) => p.value),
           t.series[2],
           { lineStyle: { width: 1.2, color: t.series[2] } },
         ),
         lineSeries(
-          '60D 动量',
+          tr(lang, '60D 动量'),
           data.momentumChart.m60.map((p) => p.value),
           t.series[1],
           { lineStyle: { width: 1.3, color: t.series[1] } },
@@ -995,7 +1002,7 @@ export function GoldDecisionDashboard() {
 
   if (loading) return <LoadingSkeleton type="chart" />
   if (error) return <ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} />
-  if (!data) return <ErrorState message="暂无数据" />
+  if (!data) return <ErrorState message={tr(lang, '暂无数据')} />
 
   const latest = data.latest
   const residTone =
@@ -1021,7 +1028,7 @@ export function GoldDecisionDashboard() {
             ? 'text-down'
             : 'text-up',
     },
-    usd: { text: latest.bandLabel, cls: 'text-info' },
+    usd: { text: trApi(lang, latest.bandLabel), cls: 'text-info' },
     rate: {
       text: latest.dfii10 != null ? `${latest.dfii10.toFixed(2)}%` : '--',
       cls: dfiiTone === 'up' ? 'text-up' : dfiiTone === 'down' ? 'text-down' : 'text-warn',
@@ -1033,36 +1040,36 @@ export function GoldDecisionDashboard() {
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
       {/* 结论层常驻 — 只留「黄金自身 + 综合结论」，因子专属指标移入各自 tab */}
       <div className="lg:col-span-2">
-        <MacroCard padding="sm" title="当前状态">
+        <MacroCard padding="sm" title={tr(lang, '当前状态')}>
           <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             <StatTile
-              label="金价"
+              label={tr(lang, '金价')}
               value={latest.gold != null ? latest.gold.toFixed(2) : '--'}
               sub="USD / oz"
               tone="warn"
             />
             <StatTile
-              label="金价动量 20D"
+              label={tr(lang, '金价动量 20D')}
               value={latest.momentum20 != null ? `${(latest.momentum20 * 100).toFixed(2)}%` : '--'}
-              sub="近20日对数收益"
+              sub={tr(lang, '近20日对数收益')}
               tone={latest.momentum20 == null ? 'neutral' : latest.momentum20 >= 0 ? 'up' : 'down'}
             />
             <StatTile
-              label="金价动量 60D"
+              label={tr(lang, '金价动量 60D')}
               value={latest.momentum60 != null ? `${(latest.momentum60 * 100).toFixed(2)}%` : '--'}
-              sub="近60日对数收益"
+              sub={tr(lang, '近60日对数收益')}
               tone={latest.momentum60 == null ? 'neutral' : latest.momentum60 >= 0 ? 'up' : 'down'}
             />
             <StatTile
-              label="定价残差 z"
+              label={tr(lang, '定价残差 z')}
               value={signed(latest.residZ)}
-              sub={`5Y 分位 ${latest.residPercentile.toFixed(0)}`}
+              sub={`${tr(lang, '5Y 分位 ')}${latest.residPercentile.toFixed(0)}`}
               tone={residTone}
             />
             <StatTile
-              label="综合信号"
-              value={DIR_LABEL[data.signal.direction]}
-              sub={`置信度 ${data.signal.confidence}% · ${STRENGTH_LABEL[data.signal.strength]}`}
+              label={tr(lang, '综合信号')}
+              value={tr(lang, DIR_LABEL[data.signal.direction])}
+              sub={`${tr(lang, '置信度 ')}${data.signal.confidence}% · ${tr(lang, STRENGTH_LABEL[data.signal.strength])}`}
               tone={
                 data.signal.direction === 'bullish'
                   ? 'up'
@@ -1080,7 +1087,7 @@ export function GoldDecisionDashboard() {
         <div className="flex flex-col gap-2">
           <div
             role="tablist"
-            aria-label="黄金分析视图"
+            aria-label={tr(lang, '黄金分析视图')}
             className="flex flex-wrap gap-2"
           >
             {TABS.map((tb) => {
@@ -1099,7 +1106,7 @@ export function GoldDecisionDashboard() {
                       : 'border-line bg-surface-2 text-ink-2 hover:border-line-strong hover:text-ink'
                   }`}
                 >
-                  <span>{tb.label}</span>
+                  <span>{tr(lang, tb.label)}</span>
                   <span className={`num text-2xs font-normal ${badge.cls}`}>
                     {badge.text}
                   </span>
@@ -1108,74 +1115,76 @@ export function GoldDecisionDashboard() {
             })}
           </div>
           <p className="border-l-2 border-line-strong pl-3 text-2xs leading-relaxed text-ink-3">
-            {activeTab.desc}
+            {tr(lang, activeTab.desc)}
           </p>
         </div>
 
         {/* ── 综合定价（默认）：残差分解 → 残差事件研究 → 动量背景 ── */}
         {tab === 'both' && (
           <div role="tabpanel" className="flex flex-col gap-4">
-            <MacroCard title="定价残差 z 贡献分解 · DFII10（实际利率）">
+            <MacroCard title={tr(lang, '定价残差 z 贡献分解 · DFII10（实际利率）')}>
               <ResponsiveChartBox option={residDfiiOption} deps={[residDfiiOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                双因子模型：DFII10 + DXY 动量。
-                <span className="text-warn">橙色线</span>（左轴）= 残差 z 总值（±2σ 阈值）。
-                柱状（右轴）= DFII10 对残差的贡献：<span className="text-down">红色</span> = 正向贡献（推高 z）/ <span className="text-up">绿色</span> = 负向贡献。
-                背景色块：残差持续偏离区间（<span className="text-down">浅红=高估 z≥2</span> / <span className="text-up">浅绿=低估 z≤-2</span>，持续≥3 个交易日）。
-                贡献与 z 分别按各自量级定标（DFII10 是主导因子），可识别当前偏离主要由哪个因子解释。
+                {tr(lang, '双因子模型：DFII10 + DXY 动量。')}
+                <span className="text-warn">{tr(lang, '橙色线')}</span>{tr(lang, '（左轴）= 残差 z 总值（±2σ 阈值）。')}
+                {tr(lang, '柱状（右轴）= DFII10 对残差的贡献：')}<span className="text-down">{tr(lang, '红色')}</span>{tr(lang, ' = 正向贡献（推高 z）/ ')}<span className="text-up">{tr(lang, '绿色')}</span>{tr(lang, ' = 负向贡献。')}
+                {tr(lang, '背景色块：残差持续偏离区间（')}<span className="text-down">{tr(lang, '浅红=高估 z≥2')}</span> / <span className="text-up">{tr(lang, '浅绿=低估 z≤-2')}</span>{tr(lang, '，持续≥3 个交易日）。')}
+                {tr(lang, '贡献与 z 分别按各自量级定标（DFII10 是主导因子），可识别当前偏离主要由哪个因子解释。')}
               </p>
               {(data.extremes?.length ?? 0) > 0 && (
                 <p className="mt-1 text-2xs leading-relaxed text-ink-3">
-                  历史极端点（<span className="num">{data.extremes!.length}</span>）：
+                  {tr(lang, '历史极端点（')}<span className="num">{data.extremes!.length}</span>{tr(lang, '）：')}
                   {data.extremes!
                     .slice(-8)
-                    .map((e) => `${e.date}(${e.dir === 'overvalued' ? '高估' : '低估'})`)
+                    .map((e) => `${e.date}(${e.dir === 'overvalued' ? tr(lang, '高估') : tr(lang, '低估')})`)
                     .join(' · ')}
                 </p>
               )}
             </MacroCard>
 
-            <MacroCard title="定价残差 z 贡献分解 · DXY（美元动量）">
+            <MacroCard title={tr(lang, '定价残差 z 贡献分解 · DXY（美元动量）')}>
               <ResponsiveChartBox option={residDxyOption} deps={[residDxyOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                DXY 贡献单独成图并独立定标：其对残差的贡献量级约为 DFII10 的
-                <span className="num">1/200</span>，与 z 共用同一 y 轴时柱子高度不足 1px、肉眼等同空图。
-                <span className="text-warn">橙色线</span>（左轴）= 残差 z 总值（±2σ 阈值）。
-                柱状（右轴）= DXY 动量对残差的贡献：<span className="text-down">红色</span> = 正向贡献 / <span className="text-up">绿色</span> = 负向贡献。
-                贡献项为「系数 × 因子偏离均值」，二者之和并不等于 z（残差窗口与因子均值窗口口径不同），
-                仅用于比较两个因子谁更值得注意。
+                {tr(lang, 'DXY 贡献单独成图并独立定标：其对残差的贡献量级约为 DFII10 的')}
+                <span className="num">1/200</span>{tr(lang, '，与 z 共用同一 y 轴时柱子高度不足 1px、肉眼等同空图。')}
+                <span className="text-warn">{tr(lang, '橙色线')}</span>{tr(lang, '（左轴）= 残差 z 总值（±2σ 阈值）。')}
+                {tr(lang, '柱状（右轴）= DXY 动量对残差的贡献：')}<span className="text-down">{tr(lang, '红色')}</span>{tr(lang, ' = 正向贡献 / ')}<span className="text-up">{tr(lang, '绿色')}</span>{tr(lang, ' = 负向贡献。')}
+                {tr(lang, '贡献项为「系数 × 因子偏离均值」，二者之和并不等于 z（残差窗口与因子均值窗口口径不同），')}
+                {tr(lang, '仅用于比较两个因子谁更值得注意。')}
               </p>
             </MacroCard>
 
-            <MacroCard title="事件研究：定价残差极值后的黄金后市收益">
+            <MacroCard title={tr(lang, '事件研究：定价残差极值后的黄金后市收益')}>
               {data.eventStudies && (
                 <>
               <StudyTable
-                title="残差高估（z ≥ 2）后"
+                title={tr(lang, '残差高估（z ≥ 2）后')}
                 study={data.eventStudies.overvalued}
                 expected="bearish"
-                triggerHint="双因子定价残差 z 首次向上突破 +2σ"
+                triggerHint={tr(lang, '双因子定价残差 z 首次向上突破 +2σ')}
+                lang={lang}
               />
               <StudyTable
-                title="残差低估（z ≤ -2）后"
+                title={tr(lang, '残差低估（z ≤ -2）后')}
                 study={data.eventStudies.undervalued}
                 expected="bullish"
-                triggerHint="双因子定价残差 z 首次向下突破 -2σ"
+                triggerHint={tr(lang, '双因子定价残差 z 首次向下突破 -2σ')}
+                lang={lang}
               />
               {data.eventStudies.overvalued.nEvents === 0 &&
                 data.eventStudies.undervalued.nEvents === 0 && (
                   <p className="py-3 text-xs text-ink-3">
-                    历史事件不足，样本积累后自动生成验证统计。
+                    {tr(lang, '历史事件不足，样本积累后自动生成验证统计。')}
                   </p>
                 )}
                 </>
               )}
             </MacroCard>
 
-            <MacroCard title="金价动量（20D / 60D 对数收益率累加）">
+            <MacroCard title={tr(lang, '金价动量（20D / 60D 对数收益率累加）')}>
               <ResponsiveChartBox option={momentumOption} deps={[momentumOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                说明：正值表示上涨趋势，负值表示下跌趋势。20D 反映短期，60D 反映中期动量。
+                {tr(lang, '说明：正值表示上涨趋势，负值表示下跌趋势。20D 反映短期，60D 反映中期动量。')}
               </p>
             </MacroCard>
           </div>
@@ -1186,59 +1195,60 @@ export function GoldDecisionDashboard() {
           <div role="tabpanel" className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <StatTile
-                label="美元指数 DXY"
+                label={tr(lang, '美元指数 DXY')}
                 value={latest.dxy != null ? latest.dxy.toFixed(2) : '--'}
                 tone="info"
               />
               <StatTile
-                label="相关 20/60/120"
+                label={tr(lang, '相关 20/60/120')}
                 value={`${latest.corr20.toFixed(2)} / ${latest.corr60.toFixed(2)} / ${latest.corr120.toFixed(2)}`}
-                sub="vs DXY · 收益率口径"
+                sub={tr(lang, 'vs DXY · 收益率口径')}
               />
               <StatTile
-                label="关联状态"
-                value={latest.bandLabel}
-                sub={`60日相关 ${latest.corr60.toFixed(2)}`}
+                label={tr(lang, '关联状态')}
+                value={trApi(lang, latest.bandLabel)}
+                sub={`${tr(lang, '60日相关 ')}${latest.corr60.toFixed(2)}`}
                 tone="info"
-                tooltip={latest.bandDesc}
+                tooltip={trApi(lang, latest.bandDesc)}
               />
             </div>
 
-            <MacroCard title="金价 vs 美元指数">
+            <MacroCard title={tr(lang, '金价 vs 美元指数')}>
               <ResponsiveChartBox option={priceDxyOption} deps={[priceDxyOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                双轴：左=金价、右=DXY。观察两条线的反向镜像关系——美元走强阶段金价是否承压，
-                以及近年的背离（央行购金等结构性买盘会削弱该关系）。
+                {tr(lang, '双轴：左=金价、右=DXY。观察两条线的反向镜像关系——美元走强阶段金价是否承压，')}
+                {tr(lang, '以及近年的背离（央行购金等结构性买盘会削弱该关系）。')}
               </p>
             </MacroCard>
 
-            <MacroCard title="黄金-美元收益率滚动相关（20 / 60 / 120 日）">
+            <MacroCard title={tr(lang, '黄金-美元收益率滚动相关（20 / 60 / 120 日）')}>
               <ResponsiveChartBox option={corrOption} deps={[corrOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                说明：越向下越负相关（经典范式）；高于 -0.15 即「失效区间」。
-                <span className="text-warn">黄色竖线</span>：相关性失效/正相关切换事件。
+                {tr(lang, '说明：越向下越负相关（经典范式）；高于 -0.15 即「失效区间」。')}
+                <span className="text-warn">{tr(lang, '黄色竖线')}</span>{tr(lang, '：相关性失效/正相关切换事件。')}
               </p>
             </MacroCard>
 
             {scatterDxyOption && (
-              <MacroCard title="美元指数 vs 金价 60D 收益（散点 + 分位带）">
+              <MacroCard title={tr(lang, '美元指数 vs 金价 60D 收益（散点 + 分位带）')}>
                 <ResponsiveChartBox option={scatterDxyOption} deps={[scatterDxyOption]} />
                 <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                  X=当日美元指数，Y=当日金价相对 60 日前的对数收益。
-                  分位带=同一美元水平桶内金价 60D 收益的 25–75 分位，
-                  <span className="text-warn">橙色大点</span>=当前所在位置。
-                  可直观判断「当前美元环境下，黄金历史表现是好是差」。
+                  {tr(lang, 'X=当日美元指数，Y=当日金价相对 60 日前的对数收益。')}
+                  {tr(lang, '分位带=同一美元水平桶内金价 60D 收益的 25–75 分位，')}
+                  <span className="text-warn">{tr(lang, '橙色大点')}</span>{tr(lang, '=当前所在位置。')}
+                  {tr(lang, '可直观判断「当前美元环境下，黄金历史表现是好是差」。')}
                 </p>
               </MacroCard>
             )}
 
-            <MacroCard title="事件研究：美元关系失效后的黄金后市收益">
+            <MacroCard title={tr(lang, '事件研究：美元关系失效后的黄金后市收益')}>
               {data.eventStudies && (
                 <StudyTable
-                  title="相关性失效/正相关切换后"
+                  title={tr(lang, '相关性失效/正相关切换后')}
                   study={data.eventStudies.broken}
                   expected="neutral"
-                  triggerHint="滚动 60 日黄金-美元收益率相关从负转非负（相关系数 ≥ -0.15）"
+                  triggerHint={tr(lang, '滚动 60 日黄金-美元收益率相关从负转非负（相关系数 ≥ -0.15）')}
+                  lang={lang}
                 />
               )}
             </MacroCard>
@@ -1250,44 +1260,44 @@ export function GoldDecisionDashboard() {
           <div role="tabpanel" className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <StatTile
-                label="实际利率 DFII10"
+                label={tr(lang, '实际利率 DFII10')}
                 value={latest.dfii10 != null ? `${latest.dfii10.toFixed(2)}%` : '--'}
-                sub="10Y TIPS · <0 黄金友好 / >1 承压"
+                sub={tr(lang, '10Y TIPS · <0 黄金友好 / >1 承压')}
                 tone={dfiiTone}
               />
               <StatTile
-                label="盈亏平衡 T10YIE"
+                label={tr(lang, '盈亏平衡 T10YIE')}
                 value={latest.t10yie != null ? `${latest.t10yie.toFixed(2)}%` : '--'}
                 sub="10Y Breakeven"
                 tone="warn"
               />
             </div>
 
-            <MacroCard title="金价 vs 10Y 实际利率">
+            <MacroCard title={tr(lang, '金价 vs 10Y 实际利率')}>
               <ResponsiveChartBox option={priceDfiiOption} deps={[priceDfiiOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                双轴：左=金价、右=DFII10%（虚线）。
-                实际利率参考线：<span className="text-up">0% 绿色</span>=零利率分水岭 / <span className="text-down">1% 红色</span>=紧缩警戒。
+                {tr(lang, '双轴：左=金价、右=DFII10%（虚线）。')}
+                {tr(lang, '实际利率参考线：')}<span className="text-up">{tr(lang, '0% 绿色')}</span>{tr(lang, '=零利率分水岭 / ')}<span className="text-down">{tr(lang, '1% 红色')}</span>{tr(lang, '=紧缩警戒。')}
               </p>
             </MacroCard>
 
-            <MacroCard title="黄金-实际利率收益率滚动相关（20 / 60 / 120 日）">
+            <MacroCard title={tr(lang, '黄金-实际利率收益率滚动相关（20 / 60 / 120 日）')}>
               <ResponsiveChartBox option={corrIrrOption} deps={[corrIrrOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                实际利率与金价收益率的滚动相关。长期均值约 -0.7~-0.85，越深负值范式越稳固。
-                上穿 <span className="text-warn">-0.4</span> 视为「实际利率失锚」预警，
-                上穿 0 视为范式反转。
+                {tr(lang, '实际利率与金价收益率的滚动相关。长期均值约 -0.7~-0.85，越深负值范式越稳固。')}
+                {tr(lang, '上穿 ')}<span className="text-warn">-0.4</span>{tr(lang, ' 视为「实际利率失锚」预警，')}
+                {tr(lang, '上穿 0 视为范式反转。')}
               </p>
             </MacroCard>
 
-            <MacroCard title="实际利率 vs 金价 60D 收益（散点 + 分位带）">
+            <MacroCard title={tr(lang, '实际利率 vs 金价 60D 收益（散点 + 分位带）')}>
               <ResponsiveChartBox option={scatterDfiiOption} deps={[scatterDfiiOption]} />
               <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-                X=当日实际利率，Y=当日金价相对 60 日前的对数收益。
-                <span className="text-info">蓝色带</span>=同一利率桶内金价 60D 收益的 25–75 分位，
-                <span className="text-info">蓝色线</span>=中位收益。
-                <span className="text-warn">橙色大点</span>=当前所在位置。
-                可直观判断「当前利率环境下，黄金历史表现是好是差」。
+                {tr(lang, 'X=当日实际利率，Y=当日金价相对 60 日前的对数收益。')}
+                <span className="text-info">{tr(lang, '蓝色带')}</span>{tr(lang, '=同一利率桶内金价 60D 收益的 25–75 分位，')}
+                <span className="text-info">{tr(lang, '蓝色线')}</span>{tr(lang, '=中位收益。')}
+                <span className="text-warn">{tr(lang, '橙色大点')}</span>{tr(lang, '=当前所在位置。')}
+                {tr(lang, '可直观判断「当前利率环境下，黄金历史表现是好是差」。')}
               </p>
             </MacroCard>
           </div>
@@ -1296,7 +1306,7 @@ export function GoldDecisionDashboard() {
 
       {/* 右栏：信号（结论常驻，不随 tab 切换） */}
       <aside className="flex flex-col gap-3 lg:col-span-1 lg:col-start-2 lg:row-start-2 lg:sticky lg:top-[calc(var(--topbar-height)+16px)]">
-        <SignalPanel signal={data.signal} />
+        <SignalPanel signal={data.signal} lang={lang} />
       </aside>
     </div>
   )

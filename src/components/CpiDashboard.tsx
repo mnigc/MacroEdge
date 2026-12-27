@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { tr, type Lang } from '../i18n'
 import { MacroCard } from './ui/MacroCard'
 import { StatTile } from './ui/StatTile'
 import { useChartTheme } from './ui/theme'
@@ -55,7 +56,7 @@ function axisNameStyle(color: string) {
 }
 
 /** 联储 2% 目标参考线（挂在第一条曲线上） */
-function targetLine(color: string) {
+function targetLine(color: string, lang: Lang) {
   return {
     silent: true,
     symbol: ['none', 'none'],
@@ -65,7 +66,7 @@ function targetLine(color: string) {
         yAxis: 2,
         lineStyle: { color, type: 'dashed' as const, width: 1 },
         label: {
-          formatter: '联储目标 2%',
+          formatter: tr(lang, '联储目标 2%'),
           color,
           fontSize: 10,
           position: 'insideEndTop' as const,
@@ -78,7 +79,7 @@ function targetLine(color: string) {
 /* --------------------------------------------------------------------------- */
 
 /** 通胀全景：CPI / 核心 CPI / PCE / 核心 PCE 四条同比曲线 */
-function OverviewChart({ series }: { series: CpiSeries[] }) {
+function OverviewChart({ series, lang }: { series: CpiSeries[]; lang: Lang }) {
   const t = useChartTheme()
 
   const option = useMemo(() => {
@@ -99,35 +100,35 @@ function OverviewChart({ series }: { series: CpiSeries[] }) {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, {}),
-      legend: chartLegend(t, ['CPI', '核心 CPI', 'PCE', '核心 PCE']),
+      legend: chartLegend(t, ['CPI', tr(lang, '核心 CPI'), 'PCE', tr(lang, '核心 PCE')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, axis),
-      yAxis: valueAxis(t, { name: '同比 %', nameTextStyle: axisNameStyle(t.text3) }),
+      yAxis: valueAxis(t, { name: tr(lang, '同比 %'), nameTextStyle: axisNameStyle(t.text3) }),
       dataZoom: [chartDataZoom(t, { start: 85, end: 100 })],
       series: [
         lineSeries('CPI', mk(cpi), t.series[0], {
           lineStyle: { width: 1.4, color: t.series[0] },
-          markLine: targetLine(t.text3),
+          markLine: targetLine(t.text3, lang),
         }),
-        lineSeries('核心 CPI', mk(coreCpi), t.series[1], {
+        lineSeries(tr(lang, '核心 CPI'), mk(coreCpi), t.series[1], {
           lineStyle: { width: 1.1, color: t.series[1] },
         }),
         lineSeries('PCE', mk(pce), t.series[2], {
           lineStyle: { width: 1.1, color: t.series[2] },
         }),
-        lineSeries('核心 PCE', mk(corePce), t.series[5], {
+        lineSeries(tr(lang, '核心 PCE'), mk(corePce), t.series[5], {
           lineStyle: { width: 1.3, color: t.series[5] },
         }),
       ],
     }
   }, [series, t])
 
-  if (!option) return <EmptyState title="通胀序列数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '通胀序列数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
 /** PPI → CPI 传导：生产者出厂价领先居民消费价 1-2 个季度 */
-function PpiCpiChart({ series }: { series: CpiSeries[] }) {
+function PpiCpiChart({ series, lang }: { series: CpiSeries[]; lang: Lang }) {
   const t = useChartTheme()
 
   const option = useMemo(() => {
@@ -143,28 +144,28 @@ function PpiCpiChart({ series }: { series: CpiSeries[] }) {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, {}),
-      legend: chartLegend(t, ['PPI 同比', 'CPI 同比']),
+      legend: chartLegend(t, [tr(lang, 'PPI 同比'), tr(lang, 'CPI 同比')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, axis),
-      yAxis: valueAxis(t, { name: '同比 %', nameTextStyle: axisNameStyle(t.text3) }),
+      yAxis: valueAxis(t, { name: tr(lang, '同比 %'), nameTextStyle: axisNameStyle(t.text3) }),
       dataZoom: [chartDataZoom(t, { start: 85, end: 100 })],
       series: [
-        lineSeries('PPI 同比', axis.map((d) => asOfLookup(yoyPts(ppi), d)), t.series[4], {
+        lineSeries(tr(lang, 'PPI 同比'), axis.map((d) => asOfLookup(yoyPts(ppi), d)), t.series[4], {
           lineStyle: { width: 1.2, color: t.series[4] },
         }),
-        lineSeries('CPI 同比', axis.map((d) => asOfLookup(yoyPts(cpi), d)), t.series[0], {
+        lineSeries(tr(lang, 'CPI 同比'), axis.map((d) => asOfLookup(yoyPts(cpi), d)), t.series[0], {
           lineStyle: { width: 1.3, color: t.series[0] },
         }),
       ],
     }
   }, [series, t])
 
-  if (!option) return <EmptyState title="PPI 数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, 'PPI 数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
 /** CPI − 核心 PCE 差值：通常 ≈ +0.3~0.5pct，异常走阔提示结构性变化 */
-function GapChart({ series }: { series: CpiSeries[] }) {
+function GapChart({ series, lang }: { series: CpiSeries[]; lang: Lang }) {
   const t = useChartTheme()
 
   const option = useMemo(() => {
@@ -184,13 +185,13 @@ function GapChart({ series }: { series: CpiSeries[] }) {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, {}),
-      legend: chartLegend(t, ['CPI 同比 − 核心 PCE 同比']),
+      legend: chartLegend(t, [tr(lang, 'CPI 同比 − 核心 PCE 同比')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, axis),
-      yAxis: valueAxis(t, { name: '百分点', nameTextStyle: axisNameStyle(t.text3) }),
+      yAxis: valueAxis(t, { name: tr(lang, '百分点'), nameTextStyle: axisNameStyle(t.text3) }),
       dataZoom: [chartDataZoom(t, { start: 85, end: 100 })],
       series: [
-        lineSeries('CPI 同比 − 核心 PCE 同比', gap, t.series[2], {
+        lineSeries(tr(lang, 'CPI 同比 − 核心 PCE 同比'), gap, t.series[2], {
           lineStyle: { width: 1.2, color: t.series[2] },
           areaStyle: { color: t.series[2], opacity: 0.08 },
           markLine: {
@@ -210,7 +211,7 @@ function GapChart({ series }: { series: CpiSeries[] }) {
     }
   }, [series, t])
 
-  if (!option) return <EmptyState title="差值数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '差值数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -232,7 +233,7 @@ function inflationTone(yoy: number | null) {
   return 'up' as const
 }
 
-export default function CpiDashboard() {
+export default function CpiDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const [data, setData] = useState<CpiResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -249,7 +250,7 @@ export default function CpiDashboard() {
         if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`)
         if (!cancelled) setData(json.data as CpiResponse)
       } catch (e: any) {
-        if (!cancelled) setError(e.message || '网络错误')
+        if (!cancelled) setError(e.message || tr(lang, '网络错误'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -273,16 +274,16 @@ export default function CpiDashboard() {
     return out
   }, [data])
 
-  if (loading) return <LoadingSkeleton type="chart" />
+  if (loading) return <LoadingSkeleton type="chart" lang={lang} />
   if (error) return <ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} />
-  if (!data) return <EmptyState title="暂无数据" />
+  if (!data) return <EmptyState title={tr(lang, '暂无数据')} />
 
   const hasSeries = data.series.some((s) => s.data.length > 0)
   if (!hasSeries) {
     return (
       <EmptyState
-        title="通胀序列数据尚未同步"
-        description="请先执行 python run_sync.py cpi 拉取 FRED 通胀序列。"
+        title={tr(lang, '通胀序列数据尚未同步')}
+        description={tr(lang, '请先执行 python run_sync.py cpi 拉取 FRED 通胀序列。')}
       />
     )
   }
@@ -296,47 +297,47 @@ export default function CpiDashboard() {
           return (
             <StatTile
               key={code}
-              label={label}
+              label={tr(lang, label)}
               value={yoy == null ? '--' : `${yoy >= 0 ? '+' : ''}${yoy.toFixed(1)}%`}
               sub={
                 s?.cur == null
                   ? undefined
-                  : `指数 ${s.cur.toFixed(1)} · ${(s.curDate ?? '').slice(0, 7)}`
+                  : `${tr(lang, '指数 ')}${s.cur.toFixed(1)} · ${(s.curDate ?? '').slice(0, 7)}`
               }
               tone={inflationTone(yoy)}
-              tooltip={hint}
+              tooltip={tr(lang, hint)}
             />
           )
         })}
       </div>
 
-      <MacroCard title="通胀全景 — CPI / 核心 CPI / PCE / 核心 PCE 同比">
-        <OverviewChart series={data.series} />
+      <MacroCard title={tr(lang, '通胀全景 — CPI / 核心 CPI / PCE / 核心 PCE 同比')}>
+        <OverviewChart series={data.series} lang={lang} />
         <LegendNote
           items={[
-            { color: t.series[0], label: 'CPI 同比 — 市场最关注的通胀温度计' },
-            { color: t.series[1], label: '核心 CPI 同比 — 剔除食品与能源' },
-            { color: t.series[2], label: 'PCE 同比 — 联储锚定的口径' },
-            { color: t.series[5], label: '核心 PCE 同比 — 联储 2% 目标的正式锚' },
+            { color: t.series[0], label: tr(lang, 'CPI 同比 — 市场最关注的通胀温度计') },
+            { color: t.series[1], label: tr(lang, '核心 CPI 同比 — 剔除食品与能源') },
+            { color: t.series[2], label: tr(lang, 'PCE 同比 — 联储锚定的口径') },
+            { color: t.series[5], label: tr(lang, '核心 PCE 同比 — 联储 2% 目标的正式锚') },
           ]}
         />
       </MacroCard>
 
-      <MacroCard title="生产 → 消费传导 — PPI 领先 CPI">
-        <PpiCpiChart series={data.series} />
+      <MacroCard title={tr(lang, '生产 → 消费传导 — PPI 领先 CPI')}>
+        <PpiCpiChart series={data.series} lang={lang} />
         <LegendNote
           items={[
-            { color: t.series[4], label: 'PPI 同比 — 生产者出厂价，领先 CPI 1-2 个季度' },
-            { color: t.series[0], label: 'CPI 同比 — 居民支付价格' },
+            { color: t.series[4], label: tr(lang, 'PPI 同比 — 生产者出厂价，领先 CPI 1-2 个季度') },
+            { color: t.series[0], label: tr(lang, 'CPI 同比 — 居民支付价格') },
           ]}
         />
       </MacroCard>
 
-      <MacroCard title="结构缺口 — CPI 同比 − 核心 PCE 同比">
-        <GapChart series={data.series} />
+      <MacroCard title={tr(lang, '结构缺口 — CPI 同比 − 核心 PCE 同比')}>
+        <GapChart series={data.series} lang={lang} />
         <LegendNote
           items={[
-            { color: t.series[2], label: '差值通常 ≈ +0.3~0.5 百分点（权重与覆盖范围差异）— 异常走阔提示结构性变化' },
+            { color: t.series[2], label: tr(lang, '差值通常 ≈ +0.3~0.5 百分点（权重与覆盖范围差异）— 异常走阔提示结构性变化') },
           ]}
         />
       </MacroCard>

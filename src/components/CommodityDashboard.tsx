@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { tr, type Lang } from '../i18n'
 import { MacroCard } from './ui/MacroCard'
 import { StatTile } from './ui/StatTile'
 import { useChartTheme } from './ui/theme'
@@ -60,7 +61,7 @@ function axisNameStyle(color: string) {
  * 能源：WTI、布伦特（左轴，美元/桶）+ Henry Hub 天然气（右轴）。
  * 天然气单价只有几美元，若与原油共用一轴会被完全压平，必须双轴。
  */
-function EnergyChart({ series }: { series: CommoditySeries[] }) {
+function EnergyChart({ series, lang }: { series: CommoditySeries[]; lang: Lang }) {
   const t = useChartTheme()
 
   const option = useMemo(() => {
@@ -80,25 +81,25 @@ function EnergyChart({ series }: { series: CommoditySeries[] }) {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, {}),
-      legend: chartLegend(t, ['WTI', '布伦特', '天然气 (右轴)']),
+      legend: chartLegend(t, ['WTI', tr(lang, '布伦特'), tr(lang, '天然气 (右轴)')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, axis),
       yAxis: [
-        valueAxis(t, { name: '美元/桶', nameTextStyle: axisNameStyle(t.text3) }),
-        rightValueAxis(t, { name: '美元/百万英热', nameTextStyle: axisNameStyle(t.text3) }),
+        valueAxis(t, { name: tr(lang, '美元/桶'), nameTextStyle: axisNameStyle(t.text3) }),
+        rightValueAxis(t, { name: tr(lang, '美元/百万英热'), nameTextStyle: axisNameStyle(t.text3) }),
       ],
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(axis.length), end: 100 })],
       series: [
         lineSeries('WTI', axis.map((d) => asOfLookup(wtiPts, d)), t.series[1], {
           lineStyle: { width: 1.3, color: t.series[1] },
         }),
-        lineSeries('布伦特', axis.map((d) => asOfLookup(brentPts, d)), t.series[2], {
+        lineSeries(tr(lang, '布伦特'), axis.map((d) => asOfLookup(brentPts, d)), t.series[2], {
           lineStyle: { width: 1.2, color: t.series[2] },
         }),
         ...(gasPts.length
           ? [
               lineSeries(
-                '天然气 (右轴)',
+                tr(lang, '天然气 (右轴)'),
                 axis.map((d) => asOfLookup(gasPts, d)),
                 t.series[5],
                 { yAxisIndex: 1, lineStyle: { width: 1.1, color: t.series[5] } },
@@ -109,12 +110,12 @@ function EnergyChart({ series }: { series: CommoditySeries[] }) {
     }
   }, [series, t])
 
-  if (!option) return <EmptyState title="能源价格数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '能源价格数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
 /** 金属：铜与铁矿石，量纲一致（美元/吨），可共用单轴直接比较 */
-function MetalsChart({ series }: { series: CommoditySeries[] }) {
+function MetalsChart({ series, lang }: { series: CommoditySeries[]; lang: Lang }) {
   const t = useChartTheme()
 
   const option = useMemo(() => {
@@ -136,29 +137,29 @@ function MetalsChart({ series }: { series: CommoditySeries[] }) {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, {}),
-      legend: chartLegend(t, ['铜', '铁矿石']),
+      legend: chartLegend(t, [tr(lang, '铜'), tr(lang, '铁矿石')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, axis),
-      yAxis: valueAxis(t, { name: '美元/吨', nameTextStyle: axisNameStyle(t.text3) }),
+      yAxis: valueAxis(t, { name: tr(lang, '美元/吨'), nameTextStyle: axisNameStyle(t.text3) }),
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(axis.length), end: 100 })],
       series: [
-        lineSeries('铜', axis.map((d) => asOfLookup(copperPts, d)), t.series[3], {
+        lineSeries(tr(lang, '铜'), axis.map((d) => asOfLookup(copperPts, d)), t.series[3], {
           lineStyle: { width: 1.3, color: t.series[3] },
           areaStyle: { color: t.series[3], opacity: 0.06 },
         }),
-        lineSeries('铁矿石', axis.map((d) => asOfLookup(ironPts, d)), t.series[4], {
+        lineSeries(tr(lang, '铁矿石'), axis.map((d) => asOfLookup(ironPts, d)), t.series[4], {
           lineStyle: { width: 1.2, color: t.series[4] },
         }),
       ],
     }
   }, [series, t])
 
-  if (!option) return <EmptyState title="金属价格数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '金属价格数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
 /** 相对价值：布伦特-WTI 价差 + 金油比 */
-function SpreadsChart({ spreads }: { spreads: CommoditySpreadPoint[] }) {
+function SpreadsChart({ spreads, lang }: { spreads: CommoditySpreadPoint[]; lang: Lang }) {
   const t = useChartTheme()
 
   const option = useMemo(() => {
@@ -168,23 +169,23 @@ function SpreadsChart({ spreads }: { spreads: CommoditySpreadPoint[] }) {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, {}),
-      legend: chartLegend(t, ['布伦特-WTI 价差', '金油比 (右轴)']),
+      legend: chartLegend(t, [tr(lang, '布伦特-WTI 价差'), tr(lang, '金油比 (右轴)')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, dates),
       yAxis: [
-        valueAxis(t, { name: '美元/桶', nameTextStyle: axisNameStyle(t.text3) }),
-        rightValueAxis(t, { name: '倍', nameTextStyle: axisNameStyle(t.text3) }),
+        valueAxis(t, { name: tr(lang, '美元/桶'), nameTextStyle: axisNameStyle(t.text3) }),
+        rightValueAxis(t, { name: tr(lang, '倍'), nameTextStyle: axisNameStyle(t.text3) }),
       ],
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
         lineSeries(
-          '布伦特-WTI 价差',
+          tr(lang, '布伦特-WTI 价差'),
           spreads.map((p) => p.brentWti),
           t.series[1],
           { lineStyle: { width: 1.2, color: t.series[1] } },
         ),
         lineSeries(
-          '金油比 (右轴)',
+          tr(lang, '金油比 (右轴)'),
           spreads.map((p) => p.goldOilRatio),
           t.series[2],
           { yAxisIndex: 1, lineStyle: { width: 1.2, color: t.series[2] } },
@@ -193,14 +194,14 @@ function SpreadsChart({ spreads }: { spreads: CommoditySpreadPoint[] }) {
     }
   }, [spreads, t])
 
-  if (!option) return <EmptyState title="价差数据暂无" />
+  if (!option) return <EmptyState title={tr(lang, '价差数据暂无')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
 /* --------------------------------------------------------------------------- */
 
 /** IMF 全球商品价格指数（FRED: PALLFNFINDEXM）：单线 + 同比磁贴，作为总水位锚定 */
-function GlobalCompositeChart({ series }: { series: CommoditySeries[] }) {
+function GlobalCompositeChart({ series, lang }: { series: CommoditySeries[]; lang: Lang }) {
   const t = useChartTheme()
   const option = useMemo(() => {
     const global = series.find((s) => s.code === 'GLOBAL_COMM_IDX')
@@ -211,20 +212,20 @@ function GlobalCompositeChart({ series }: { series: CommoditySeries[] }) {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, {}),
-      legend: chartLegend(t, ['全球商品综合', '同比 (右轴)']),
+      legend: chartLegend(t, [tr(lang, '全球商品综合'), tr(lang, '同比 (右轴)')]),
       grid: chartGrid({ top: 32, bottom: 30 }),
       xAxis: categoryAxis(t, dates),
       yAxis: [
-        valueAxis(t, { name: '指数(2016=100)', nameTextStyle: axisNameStyle(t.text3) }),
+        valueAxis(t, { name: tr(lang, '指数(2016=100)'), nameTextStyle: axisNameStyle(t.text3) }),
         rightValueAxis(t, { name: '%', nameTextStyle: axisNameStyle(t.text3) }),
       ],
       dataZoom: [chartDataZoom(t, { start: defaultZoomStart(dates.length), end: 100 })],
       series: [
-        lineSeries('全球商品综合', global.data.map((p) => p.value), t.series[0], {
+        lineSeries(tr(lang, '全球商品综合'), global.data.map((p) => p.value), t.series[0], {
           lineStyle: { width: 1.4, color: t.series[0] },
           areaStyle: { color: t.series[0], opacity: 0.06 },
         }),
-        lineSeries('同比 (右轴)', dates.map((d) => asOfLookup(
+        lineSeries(tr(lang, '同比 (右轴)'), dates.map((d) => asOfLookup(
           yoyPts.filter((p) => p.value != null) as Point[],
           d,
         )), t.series[2], {
@@ -234,7 +235,7 @@ function GlobalCompositeChart({ series }: { series: CommoditySeries[] }) {
       ],
     }
   }, [series, t])
-  if (!option) return <EmptyState title="全球商品综合指数暂无数据" />
+  if (!option) return <EmptyState title={tr(lang, '全球商品综合指数暂无数据')} />
   return <ResponsiveChartBox option={option} deps={[option]} />
 }
 
@@ -246,7 +247,7 @@ const TILE_ORDER: { code: CommodityCode; label: string }[] = [
   { code: 'IRON_ORE', label: '铁矿石' },
 ]
 
-export default function CommodityDashboard() {
+export default function CommodityDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const [data, setData] = useState<CommodityResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -263,7 +264,7 @@ export default function CommodityDashboard() {
         if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`)
         if (!cancelled) setData(json.data as CommodityResponse)
       } catch (e: any) {
-        if (!cancelled) setError(e.message || '网络错误')
+        if (!cancelled) setError(e.message || tr(lang, '网络错误'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -291,22 +292,22 @@ export default function CommodityDashboard() {
   }, [data])
 
   const yoyPeriodLabel = (freq: string): string => {
-    if (freq === 'daily') return '年同比 (日)'
-    if (freq === 'monthly') return '年同比 (月)'
-    if (freq === 'weekly') return '年同比 (周)'
-    return '年同比'
+    if (freq === 'daily') return tr(lang, '年同比 (日)')
+    if (freq === 'monthly') return tr(lang, '年同比 (月)')
+    if (freq === 'weekly') return tr(lang, '年同比 (周)')
+    return tr(lang, '年同比')
   }
 
-  if (loading) return <LoadingSkeleton type="chart" />
+  if (loading) return <LoadingSkeleton type="chart" lang={lang} />
   if (error) return <ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} />
-  if (!data) return <EmptyState title="暂无数据" />
+  if (!data) return <EmptyState title={tr(lang, '暂无数据')} />
 
   const hasSeries = data.series.some((s) => s.data.length > 0)
   if (!hasSeries) {
     return (
       <EmptyState
-        title="大宗商品数据尚未同步"
-        description="请先执行 python run_sync.py commodities 拉取 FRED 商品序列。"
+        title={tr(lang, '大宗商品数据尚未同步')}
+        description={tr(lang, '请先执行 python run_sync.py commodities 拉取 FRED 商品序列。')}
       />
     )
   }
@@ -322,7 +323,7 @@ export default function CommodityDashboard() {
           return (
             <StatTile
               key={code}
-              label={label}
+              label={tr(lang, label)}
               value={s?.cur == null ? '--' : s.cur.toFixed(2)}
               sub={
                 yoy == null
@@ -335,58 +336,56 @@ export default function CommodityDashboard() {
         })}
       </div>
 
-      <MacroCard title="全球商品综合 — IMF 全球商品价格指数">
-        <GlobalCompositeChart series={data.series} />
+      <MacroCard title={tr(lang, '全球商品综合 — IMF 全球商品价格指数')}>
+        <GlobalCompositeChart series={data.series} lang={lang} />
         <LegendNote
           items={[
-            { color: t.series[0], label: '全球商品综合指数（左轴，2016=100）— IMF 编制，覆盖能源/金属/食品/农产品' },
-            { color: t.series[2], label: '同比 (右轴，虚线) — 反映综合通胀水位' },
+            { color: t.series[0], label: tr(lang, '全球商品综合指数（左轴，2016=100）— IMF 编制，覆盖能源/金属/食品/农产品') },
+            { color: t.series[2], label: tr(lang, '同比 (右轴，虚线) — 反映综合通胀水位') },
           ]}
         />
       </MacroCard>
 
-      <MacroCard title="能源 — 原油与天然气">
-        <EnergyChart series={data.series} />
+      <MacroCard title={tr(lang, '能源 — 原油与天然气')}>
+        <EnergyChart series={data.series} lang={lang} />
         <LegendNote
           items={[
-            { color: t.series[1], label: 'WTI 原油（美元/桶）' },
-            { color: t.series[2], label: '布伦特原油（美元/桶）' },
-            { color: t.series[5], label: 'Henry Hub 天然气（右轴，美元/百万英热）' },
+            { color: t.series[1], label: tr(lang, 'WTI 原油（美元/桶）') },
+            { color: t.series[2], label: tr(lang, '布伦特原油（美元/桶）') },
+            { color: t.series[5], label: tr(lang, 'Henry Hub 天然气（右轴，美元/百万英热）') },
           ]}
         />
       </MacroCard>
 
-      <MacroCard title="金属 — 铜与铁矿石">
-        <MetalsChart series={data.series} />
+      <MacroCard title={tr(lang, '金属 — 铜与铁矿石')}>
+        <MetalsChart series={data.series} lang={lang} />
         <LegendNote
           items={[
-            { color: t.series[3], label: '铜（美元/吨）— 制造业景气' },
-            { color: t.series[4], label: '铁矿石（美元/吨）— 基建与地产' },
+            { color: t.series[3], label: tr(lang, '铜（美元/吨）— 制造业景气') },
+            { color: t.series[4], label: tr(lang, '铁矿石（美元/吨）— 基建与地产') },
           ]}
         />
       </MacroCard>
 
       <MacroCard
-        title="相对价值 — 价差与金油比"
+        title={tr(lang, '相对价值 — 价差与金油比')}
         badge={
           spreadLast?.goldOilRatio != null ? (
             <span className="num rounded-sm border border-line px-1.5 py-px text-2xs text-ink-2">
-              金油比 {spreadLast.goldOilRatio.toFixed(1)}
+              {tr(lang, '金油比 ')}{spreadLast.goldOilRatio.toFixed(1)}
             </span>
           ) : undefined
         }
       >
-        <SpreadsChart spreads={data.spreads ?? []} />
+        <SpreadsChart spreads={data.spreads ?? []} lang={lang} />
         <LegendNote
           items={[
-            { color: t.series[1], label: '布伦特-WTI 价差（左轴）— 走阔通常反映跨区运输瓶颈或地缘溢价' },
-            { color: t.series[2], label: '金油比（右轴）— 走高多为避险情绪升温或需求走弱' },
+            { color: t.series[1], label: tr(lang, '布伦特-WTI 价差（左轴）— 走阔通常反映跨区运输瓶颈或地缘溢价') },
+            { color: t.series[2], label: tr(lang, '金油比（右轴）— 走高多为避险情绪升温或需求走弱') },
           ]}
         />
         {spreadLast?.goldOilRatio == null && (
-          <p className="mt-1.5 text-2xs text-ink-3">
-            金油比需要黄金历史数据（gold_price_history 表），请先执行 run_sync.py gold_decision。
-          </p>
+          <p className="mt-1.5 text-2xs text-ink-3">{tr(lang, '金油比需要黄金历史数据（gold_price_history 表），请先执行 run_sync.py gold_decision。')}</p>
         )}
       </MacroCard>
     </div>

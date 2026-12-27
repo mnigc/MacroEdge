@@ -1,0 +1,87 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import LeadingIndicatorDashboard from '../../../components/LeadingIndicatorDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/indicators/leading']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Indicators', href: '/en/indicators' },
+  { label: 'Leading Indicators · Recession Watch' },
+]
+const relatedSearches = PAGE_NAV['/indicators/leading'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/indicators/leading"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Leading Indicators · Recession Watch · Sahm Rule"
+      subtitle="Financial conditions · Employment · Production · Demand · Property · Sentiment"
+    />
+
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Recession rule:</strong> Sahm Rule ≥ 0.5
+        <strong class="text-ink">and</strong> NFCI turning positive = high-confidence recession
+        signal; when only one triggers, treat it as a warning rather than a confirmation.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Leading indicators</strong> buy time. GDP and nonfarm payrolls are
+        authoritative but released late and heavily revised. What sounds the alarm early is the
+        combination of <strong class="text-ink">high-frequency</strong> series (weekly initial claims,
+        NFCI) and <strong class="text-ink">forward-looking</strong> ones (orders, building permits,
+        sentiment). This page is deliberately organised by frequency: weekly signals come first.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">Sahm Rule</strong> — 3-month moving average of unemployment
+          minus the minimum of that average over the prior 12 months. Crossing 0.5 has historically
+          coincided with nearly every NBER-dated recession onset. Computable from a single series,
+          it is the most reliable single-indicator recession switch.
+        </li>
+        <li>
+          <strong class="text-ink">NFCI financial conditions index</strong> — published by the
+          Chicago Fed, combining credit, leverage and risk indicators. Above zero means financial
+          conditions are tighter than historical average, reflecting systemic stress rather than
+          noise in a single market.
+        </li>
+        <li>
+          <strong class="text-ink">Initial jobless claims</strong> — released weekly, much faster
+          than payrolls. Layoffs are among the first corporate actions, so claims often turn up
+          before payrolls weaken.
+        </li>
+        <li>
+          <strong class="text-ink">Core capital goods orders</strong> — new manufacturing orders
+          excluding aircraft and defence. Those two categories are extremely volatile (a single
+          aircraft order can distort the total), so excluding them better reflects real equipment
+          investment intent.
+        </li>
+        <li>
+          <strong class="text-ink">Building permits</strong> — the earliest stage of the housing
+          chain (ahead of starts and completions). Housing is the sector most sensitive to interest
+          rates, making permits a window on whether monetary policy is taking effect.
+        </li>
+        <li>
+          <strong class="text-ink">Michigan consumer sentiment</strong> — households’ subjective
+          sense of future income and jobs, front-running spending willingness. It predicts not
+          “what will happen” but “what people will do”.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <LeadingIndicatorDashboard lang="en" client:visible />
+  </div>
+</Layout>

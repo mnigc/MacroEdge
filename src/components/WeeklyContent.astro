@@ -1,0 +1,188 @@
+---
+// 每周结论摘要正文（中英共用）：SSR 读取预计算快照，无额外同步任务。
+import { PageHeader } from './ui/PageHeader'
+import { queryOne } from '../lib/db'
+import { toDateStr } from '../lib/date'
+import { tr, type Lang } from '../i18n'
+import { trApi } from '../i18n/apiText'
+import { DIRECTION_EN, REGIME_EN } from '../i18n/terms'
+
+interface Props { lang?: Lang }
+const { lang = 'zh' } = Astro.props
+
+interface ConsensusPayload {
+  consensusScore: { overall: number | null; direction: string; strength: string; confidence: number }
+  historicalConsensus: { dates: string[]; overall: (number | null)[] }
+  signal: { direction: string; evidence: string[] }
+}
+
+const DIR_CN: Record<string, string> = {
+  bullish: '偏多', risk_on: '偏多', expansion: '扩张', positive: '偏多', dovish: '偏多',
+  bearish: '偏空', risk_off: '偏空', contraction: '收缩', negative: '偏空', hawkish: '偏鹰',
+  neutral: '中性', mixed: '分歧',
+}
+const dirLabel = (d?: string) => {
+  if (!d) return '--'
+  return lang === 'en' ? DIRECTION_EN[d] ?? d : DIR_CN[d] ?? d
+}
+
+let consensus: ConsensusPayload | null = null
+let consensusAt: string | null = null
+let goldSignal: { title?: string; direction?: string; confidence?: number } | null = null
+let liqCurrent: { netLiquidityTrn?: number | null; weeklyChangeTrn?: number | null } | null = null
+let liqSignal: { direction?: string } | null = null
+let regimeSnap: { date: string; regime: string; label: string; confidence: number } | null = null
+
+try {
+  const [consRow, goldRow, liqRow, snap] = await Promise.all([
+    queryOne<any>(
+      `SELECT payload, computed_at FROM analysis_results WHERE endpoint = 'analysis/macro-consensus'`,
+    ),
+    queryOne<any>(
+      `SELECT payload FROM analysis_results WHERE endpoint = 'gold/correlation'`,
+    ),
+    queryOne<any>(
+      `SELECT payload FROM analysis_results WHERE endpoint = 'analysis/liquidity'`,
+    ),
+    queryOne<any>(
+      `SELECT snapshot_date, regime, label, confidence
+       FROM regime_snapshots ORDER BY snapshot_date DESC LIMIT 1`,
+    ),
+  ])
+  if (consRow?.payload) {
+    consensus = (typeof consRow.payload === 'string' ? JSON.parse(consRow.payload) : consRow.payload) as ConsensusPayload
+    consensusAt = consRow.computed_at ? toDateStr(consRow.computed_at) : null
+  }
+  if (goldRow?.payload) {
+    const g = typeof goldRow.payload === 'string' ? JSON.parse(goldRow.payload) : goldRow.payload
+    goldSignal = g?.signal ?? null
+  }
+  if (liqRow?.payload) {
+    const l = typeof liqRow.payload === 'string' ? JSON.parse(liqRow.payload) : liqRow.payload
+    liqCurrent = l?.current ?? null
+    liqSignal = l?.signal ?? null
+  }
+  if (snap) regimeSnap = { date: toDateStr(snap.snapshot_date), regime: snap.regime, label: snap.label, confidence: Number(snap.confidence) }
+} catch (e: any) {
+  console.error('[weekly]', e?.message || e)
+  Astro.response.headers.set('X-Db-Failed', '1')
+}
+
+let latestScore: number | null = null
+let weekAgoScore: number | null = null
+if (consensus?.historicalConsensus?.dates?.length) {
+  const { dates, overall } = consensus.historicalConsensus
+  let lastI = -1
+  for (let i = overall.length - 1; i >= 0; i--) {
+    if (overall[i] != null) { lastI = i; break }
+  }
+  if (lastI >= 0) {
+    latestScore = overall[lastI]
+    const cutoff = new Date(`${dates[lastI]}T00:00:00Z`)
+    cutoff.setUTCDate(cutoff.getUTCDate() - 7)
+    const cutoffStr = cutoff.toISOString().slice(0, 10)
+    for (let i = lastI - 1; i >= 0; i--) {
+      if (overall[i] != null && dates[i] <= cutoffStr) { weekAgoScore = overall[i]; break }
+    }
+  }
+}
+const scoreDelta = latestScore != null && weekAgoScore != null ? +(latestScore - weekAgoScore).toFixed(1) : null
+const ready = consensus != null || regimeSnap != null
+const dirTone = (d?: string) =>
+  ['bullish', 'risk_on', 'expansion', 'positive', 'dovish'].includes(d || '')
+    ? 'text-up'
+    : ['bearish', 'risk_off', 'contraction', 'negative', 'hawkish'].includes(d || '')
+      ? 'text-down'
+      : 'text-ink-2'
+const regimeText = regimeSnap
+  ? lang === 'en' ? REGIME_EN[regimeSnap.regime] ?? regimeSnap.label : regimeSnap.label
+  : tr(lang, '未就绪')
+---
+
+<div class="animate-enter">
+  <PageHeader
+    title={tr(lang, '每周宏观结论摘要')}
+    subtitle={tr(lang, '预计算结果 · 每周聚合视图 · 研究参考')}
+  />
+
+  {!ready && (
+    <div class="rounded-md border border-line bg-surface px-4 py-6 text-center text-sm text-ink-3">
+      {tr(lang, '分析数据尚未生成，请等待同步任务完成后刷新。')}
+    </div>
+  )}
+
+  {ready && (
+    <div class="flex flex-col gap-4">
+      <div class="rounded-lg border border-line bg-surface p-4">
+        <div class="font-mono text-2xs uppercase tracking-wider text-ink-3">{tr(lang, '本周结论')}</div>
+        <p class="mt-2 text-sm leading-relaxed text-ink-2">
+          {latestScore != null && (
+            <>
+              {tr(lang, '宏观共识综合评分')} <span class="num font-bold text-ink">{latestScore}</span>
+              {scoreDelta != null && (
+                <span class={scoreDelta > 0 ? 'text-up' : scoreDelta < 0 ? 'text-down' : 'text-ink-3'}>
+                  {lang === 'en' ? ` (1W ${scoreDelta > 0 ? '+' : ''}${scoreDelta})` : `（一周 ${scoreDelta > 0 ? '+' : ''}${scoreDelta}）`}
+                </span>
+              )}
+              {lang === 'en' ? ', ' : '，'}{tr(lang, '方向')} <span class={`font-semibold ${dirTone(consensus?.consensusScore?.direction)}`}>
+                {dirLabel(consensus?.consensusScore?.direction)}
+              </span>
+              {consensusAt && <span class="text-ink-3">{lang === 'en' ? ` (as of ${consensusAt})` : `（数据截至 ${consensusAt}）`}</span>}{lang === 'en' ? '.' : '。'}
+            </>
+          )}
+          {regimeSnap && (
+            <>
+              {tr(lang, '当前宏观体制判定为')} <span class="font-semibold text-ink">{lang === 'en' ? '"' : '「'}{regimeText}{lang === 'en' ? '"' : '」'}</span>
+              {lang === 'en'
+                ? ` (confidence ${regimeSnap.confidence}%, snapshot ${regimeSnap.date}).`
+                : `（置信度 ${regimeSnap.confidence}%，快照 ${regimeSnap.date}）。`}
+            </>
+          )}
+        </p>
+        {consensus?.signal?.evidence?.length ? (
+          <ul class="mt-2 list-disc space-y-0.5 pl-5 text-xs leading-relaxed text-ink-2">
+            {consensus.signal.evidence.slice(0, 4).map((e) => <li>{trApi(lang, e)}</li>)}
+          </ul>
+        ) : undefined}
+      </div>
+
+      <div class="rounded-lg border border-line bg-surface p-4">
+        <div class="mb-2 font-mono text-2xs uppercase tracking-wider text-ink-3">{tr(lang, '关键信号速览')}</div>
+        <div class="divide-y divide-line text-sm">
+          <a href={lang === 'en' ? '/en/signals/gold' : '/signals/gold'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+            <span class="text-ink-2">{tr(lang, '黄金定价信号')}</span>
+            <span class={`shrink-0 font-semibold ${dirTone(goldSignal?.direction)}`}>
+              {goldSignal?.title ? trApi(lang, goldSignal.title) : tr(lang, '未就绪')}
+            </span>
+          </a>
+          <a href={lang === 'en' ? '/en/method#liquidity' : '/indicators/global-liquidity'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+            <span class="text-ink-2">{tr(lang, '净流动性')}</span>
+            <span class={`shrink-0 num font-semibold ${dirTone(liqSignal?.direction)}`}>
+              {liqCurrent?.netLiquidityTrn != null
+                ? `${liqCurrent.netLiquidityTrn.toFixed(2)}T`
+                : '--'}
+              {liqCurrent?.weeklyChangeTrn != null && (
+                <span class="ml-1 text-xs text-ink-3">
+                  {lang === 'en' ? '1W ' : '周'}{liqCurrent.weeklyChangeTrn >= 0 ? '+' : ''}{liqCurrent.weeklyChangeTrn.toFixed(2)}T
+                </span>
+              )}
+            </span>
+          </a>
+          <a href={lang === 'en' ? '/en/signals/regime' : '/signals/regime'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+            <span class="text-ink-2">{tr(lang, '宏观体制')}</span>
+            <span class="shrink-0 font-semibold text-ink">{regimeSnap ? `${lang === 'en' ? '"' : '「'}${regimeText}${lang === 'en' ? '"' : '」'} ${regimeSnap.confidence}%` : tr(lang, '未就绪')}</span>
+          </a>
+          <a href={lang === 'en' ? '/en/method#consensus' : '/analysis/macro-consensus'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+            <span class="text-ink-2">{tr(lang, '共识评分构成')}</span>
+            <span class="shrink-0 text-xs text-info">{tr(lang, '五维 Z-Score 明细 →')}</span>
+          </a>
+        </div>
+      </div>
+
+      <p class="text-xs leading-relaxed text-ink-3">
+        {tr(lang, '本页为多模块预计算结果的周度聚合视图，数据每日更新（本页取各端点最新快照）；每日级信号与配置倾向见')}
+        <a href={lang === 'en' ? '/en/signal-board' : '/signal-board'} class="text-info hover:text-accent-hover">{tr(lang, '宏观信号板')}</a>{lang === 'en' ? '. ' : '。'}{tr(lang, '仅供研究参考，不构成投资建议。')}
+      </p>
+    </div>
+  )}
+</div>

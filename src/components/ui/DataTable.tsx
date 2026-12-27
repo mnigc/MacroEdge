@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { tr, type Lang } from '../../i18n'
 
 export interface Column<T> {
   key: string
@@ -18,6 +19,7 @@ interface Props<T> {
   stickyFirst?: boolean
   caption?: string
   className?: string
+  lang?: Lang
 }
 
 /**
@@ -31,6 +33,7 @@ export function DataTable<T>({
   stickyFirst = false,
   caption,
   className,
+  lang = 'zh',
 }: Props<T>) {
   const cellTone = (col: Column<T>) =>
     col.numeric ? 'text-right' : col.align === 'right' ? 'text-right' : 'text-left'
@@ -69,7 +72,7 @@ export function DataTable<T>({
           {rows.length === 0 && (
             <tr>
               <td colSpan={columns.length} className="px-3 py-6 text-center text-2xs text-ink-3">
-                暂无数据
+                {tr(lang, '暂无数据')}
               </td>
             </tr>
           )}

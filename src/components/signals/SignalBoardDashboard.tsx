@@ -1,3 +1,5 @@
+import { localizedPath, pageLang, tr, type Lang } from '../../i18n'
+import { trApi } from '../../i18n/apiText'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LoadingSkeleton } from '../ui/LoadingSkeleton'
 import { ErrorState } from '../ui/States'
@@ -6,7 +8,7 @@ import { StatTile } from '../ui/StatTile'
 import { WinRateMeter } from '../ui/WinRateMeter'
 import { Tooltip } from '../ui/Tooltip'
 import { fmt, fmtTrillions } from '../../lib/core'
-import { REGIME_DIR, REGIME_LABELS, type Dir } from '../../lib/regimeMeta'
+import { REGIME_DIR, indexLabel, regimeLabel, type Dir } from '../../lib/regimeMeta'
 
 type SignalInput = {
   id: string
@@ -126,7 +128,7 @@ function safeJson<T = any>(
         ? { ok: true, data: j.data as T }
         : { ok: false, data: null, error: j.error }
     } catch {
-      throw new Error(r.status >= 500 ? `数据源暂时不可用 (${r.status})` : '响应不是有效 JSON')
+      throw new Error(r.status >= 500 ? `${tr(pageLang(), '数据源暂时不可用')} (${r.status})` : tr(pageLang(), '响应不是有效 JSON'))
     }
   }
 
@@ -136,10 +138,10 @@ function safeJson<T = any>(
 
   return once()
     .catch((first: any) => {
-      if (asAbort(first)) return failure('请求超时')
+      if (asAbort(first)) return failure(tr(pageLang(), '请求超时'))
       return delay(800)
         .then(once)
-        .catch((second: any) => failure(asAbort(second) ? '请求超时' : second?.message ?? '请求失败'))
+        .catch((second: any) => failure(asAbort(second) ? tr(pageLang(), '请求超时') : second?.message ?? tr(pageLang(), '请求失败')))
     })
     .finally(() => clearTimeout(timer))
 }
@@ -178,8 +180,8 @@ function Gauge({ percent }: { percent: number }) {
   return (
     <div>
       <div className="mb-1 flex justify-between text-2xs uppercase tracking-wider text-ink-3">
-        <span>防守</span>
-        <span>风险偏好</span>
+        <span>{tr(pageLang(), '防守')}</span>
+        <span>{tr(pageLang(), '风险偏好')}</span>
       </div>
       <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-gradient-to-r from-down via-ink-3 to-up opacity-60">
         <span className="absolute inset-y-0 left-1/2 w-px bg-bg/70" aria-hidden="true" />
@@ -196,7 +198,7 @@ function Gauge({ percent }: { percent: number }) {
 }
 
 function SignalCard({ s }: { s: SignalInput }) {
-  const dirLabel = s.direction === 1 ? '偏多' : s.direction === -1 ? '偏空' : '中性'
+  const dirLabel = s.direction === 1 ? tr(pageLang(), '偏多') : s.direction === -1 ? tr(pageLang(), '偏空') : tr(pageLang(), '中性')
 
   if (s.pending) {
     return (
@@ -228,7 +230,7 @@ function SignalCard({ s }: { s: SignalInput }) {
               {s.module}
             </div>
             <h3 className="mt-0.5 truncate text-md font-semibold text-ink-2">
-              数据源未就绪
+              {tr(pageLang(), '数据源未就绪')}
             </h3>
           </div>
           <span className="shrink-0 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-ink-3">
@@ -256,7 +258,7 @@ function SignalCard({ s }: { s: SignalInput }) {
 
       <div className="mt-3">
         <div className="mb-1 flex items-center justify-between text-2xs text-ink-3">
-          <span>置信度</span>
+          <span>{tr(pageLang(), '置信度')}</span>
           <span className="num">{s.confidence}%</span>
         </div>
         <div
@@ -265,7 +267,7 @@ function SignalCard({ s }: { s: SignalInput }) {
           aria-valuenow={s.confidence}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`${s.module} 置信度`}
+          aria-label={`${s.module}${tr(pageLang(), ' 置信度')}`}
         >
           <div
             className={`h-full rounded-full transition-[width] duration-3 ease-terminal ${barFor(s.direction)}`}
@@ -291,7 +293,7 @@ function SignalCard({ s }: { s: SignalInput }) {
           href={s.link}
           className="mt-3 inline-flex items-center gap-1 text-xs text-info transition-colors duration-1 ease-terminal hover:text-accent-hover"
         >
-          查看模块详情 <span aria-hidden="true">→</span>
+          {tr(pageLang(), '查看模块详情')} <span aria-hidden="true">→</span>
         </a>
       )}
     </MacroCard>
@@ -312,10 +314,10 @@ function SourceStatusBar({
     <details className="rounded-md border border-line bg-surface px-3 py-1.5 text-2xs text-ink-3">
       <summary className="flex cursor-pointer items-center gap-2 select-none">
         <span className="font-mono uppercase tracking-wider">
-          数据源状态
+          {tr(pageLang(), '数据源状态')}
         </span>
         <span className="text-ink-2">
-          {failedCount === 0 ? '全部就绪' : `${failedCount} 路失败`}
+          {failedCount === 0 ? tr(pageLang(), '全部就绪') : `${failedCount}${tr(pageLang(), ' 路失败')}`}
         </span>
         {failedCount > 0 && (
           <button
@@ -327,7 +329,7 @@ function SourceStatusBar({
             }}
             className="ml-auto rounded-sm border border-line px-1.5 py-0.5 text-2xs text-ink-2 transition-colors duration-1 ease-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink"
           >
-            重试失败项
+            {tr(pageLang(), '重试失败项')}
           </button>
         )}
       </summary>
@@ -347,7 +349,7 @@ function SourceStatusBar({
             <span className="truncate text-ink-2">{s.label}</span>
             {s.error && (
               <Tooltip content={s.error}>
-                <span className="shrink-0 text-2xs text-down">失败</span>
+                <span className="shrink-0 text-2xs text-down">{tr(pageLang(), '失败')}</span>
               </Tooltip>
             )}
           </li>
@@ -359,7 +361,7 @@ function SourceStatusBar({
 
 /* --------------------------------------------------------------------------- */
 
-function computeAggregate(rows: SignalInput[]): Aggregate {
+function computeAggregate(rows: SignalInput[], lang: Lang = 'zh'): Aggregate {
   const active = rows.filter((r) => !r.pending && !r.error && r.direction !== 0)
   const totalW = active.reduce((s, r) => s + r.confidence, 0)
   const score =
@@ -369,34 +371,40 @@ function computeAggregate(rows: SignalInput[]): Aggregate {
   const sN = Math.round(score)
   const label =
     sN >= 50
-      ? '显著风险偏好'
+      ? tr(lang, '显著风险偏好')
       : sN >= 15
-        ? '风险偏好偏强'
+        ? tr(lang, '风险偏好偏强')
         : sN > -15
-          ? '中性震荡'
+          ? tr(lang, '中性震荡')
           : sN > -50
-            ? '谨慎防守'
-            : '显著防守'
+            ? tr(lang, '谨慎防守')
+            : tr(lang, '显著防守')
   // 推演理由从实际参与投票的信号动态生成——写死的模板曾出现「体制偏弱」与复苏·偏多卡片
   // 当场矛盾的情况（压分的是哪几路就点名哪几路）。
   const names = (mods: string[]) =>
-    mods.length > 3 ? mods.slice(0, 3).join(' / ') + ' 等' : mods.join(' / ')
+    mods.length > 3 ? mods.slice(0, 3).join(' / ') + tr(lang, ' 等') : mods.join(' / ')
   const pos = active.filter((r) => r.direction > 0).map((r) => r.module)
   const neg = active.filter((r) => r.direction < 0).map((r) => r.module)
   let stance = ''
   if (sN >= 15)
     stance =
-      `多头信号占主导（${names(pos)}${neg.length > 0 ? `，压过${names(neg)}的风险警示` : ''}），` +
-      '市场内部数据偏暖，风险资产（股票/商品）相对占优，增长与盈利预期未现逆转。'
+      (lang === 'en'
+        ? `Bullish signals dominate (${names(pos)}${neg.length > 0 ? `, outweighing ${names(neg)} risk warnings` : ''}), `
+        : `多头信号占主导（${names(pos)}${neg.length > 0 ? `，压过${names(neg)}的风险警示` : ''}），`) +
+      tr(lang, '市场内部数据偏暖，风险资产（股票/商品）相对占优，增长与盈利预期未现逆转。')
   else if (sN > -15)
     stance =
       pos.length > 0 && neg.length > 0
-        ? `信号多空交织（多头：${names(pos)}；空头：${names(neg)}），无一致方向，建议维持中性仓位并等待资金/价格确认。`
-        : '信号多空交织，无一致方向，建议维持中性仓位并等待资金/价格确认。'
+        ? lang === 'en'
+          ? `Bullish and bearish signals are mixed (bullish: ${names(pos)}; bearish: ${names(neg)}), with no consistent direction. Maintain a neutral position and wait for flow/price confirmation.`
+          : `信号多空交织（多头：${names(pos)}；空头：${names(neg)}），无一致方向，建议维持中性仓位并等待资金/价格确认。`
+        : tr(lang, '信号多空交织，无一致方向，建议维持中性仓位并等待资金/价格确认。')
   else
     stance =
-      `风险信号占主导（${names(neg)}${pos.length > 0 ? `，压过${names(pos)}的偏多证据` : ''}），` +
-      '优先控制回撤，保留现金与避险资产。'
+      (lang === 'en'
+        ? `Risk signals dominate (${names(neg)}${pos.length > 0 ? `, outweighing ${names(pos)} bullish evidence` : ''}), `
+        : `风险信号占主导（${names(neg)}${pos.length > 0 ? `，压过${names(pos)}的偏多证据` : ''}），`) +
+      tr(lang, '优先控制回撤，保留现金与避险资产。')
   return { score: sN, label, stance, count: active.length }
 }
 
@@ -417,7 +425,7 @@ const TILT_TONE: Record<Tilt, string> = { over: 'text-up', neutral: 'text-ink-2'
  * 按「信号 → 资产」的传导方向把参与信号加权到 [-1,1]：
  * 正值 = 支持超配该资产。每类资产只吃语义明确的信号，避免黑箱总分复用到所有资产。
  */
-function computeAllocation(rows: SignalInput[], agg: Aggregate): AllocItem[] {
+function computeAllocation(rows: SignalInput[], agg: Aggregate, lang: Lang = 'zh'): AllocItem[] {
   const usable = rows.filter((r) => !r.pending && !r.error && r.direction !== 0)
   const signed = (ids: string[], sign = 1, weight = (r: SignalInput) => r.confidence) => {
     let num = 0
@@ -433,7 +441,7 @@ function computeAllocation(rows: SignalInput[], agg: Aggregate): AllocItem[] {
   const classify = (v: number | null): Tilt =>
     v == null ? 'neutral' : v >= 0.3 ? 'over' : v <= -0.3 ? 'under' : 'neutral'
   const parts = (ids: string[]) =>
-    usable.filter((r) => ids.includes(r.id)).map((r) => r.module).join(' + ') || '暂无参与信号'
+    usable.filter((r) => ids.includes(r.id)).map((r) => r.module).join(' + ') || tr(lang, '暂无参与信号')
 
   // 股票/风险资产：直接用综合分（board 的全部信号）
   const eqV = agg.count > 0 ? agg.score / 100 : null
@@ -447,10 +455,32 @@ function computeAllocation(rows: SignalInput[], agg: Aggregate): AllocItem[] {
   const cashV = agg.count > 0 ? (agg.score <= -15 ? 0.5 : agg.score >= 15 ? -0.5 : 0) : null
 
   return [
-    { asset: '股票 / 风险资产', tilt: classify(eqV), basis: `综合评分 ${agg.count} 路信号加权 → ${agg.label}` },
-    { asset: '黄金', tilt: classify(goldV), basis: `依据：${parts(['gold', 'liquidity'])}` },
-    { asset: '国债 / 防守债券', tilt: classify(bondV), basis: `依据：${parts(['credit-stress', 'yield-curve', 'anomalies'])}（避险方向）` },
-    { asset: '现金', tilt: classify(cashV), basis: agg.count > 0 ? `整体立场 ${agg.label}，防守期保留再配置期权` : '暂无信号' },
+    {
+      asset: tr(lang, '股票 / 风险资产'),
+      tilt: classify(eqV),
+      basis: lang === 'en'
+        ? `Composite score · ${agg.count} signals weighted → ${agg.label}`
+        : `综合评分 ${agg.count} 路信号加权 → ${agg.label}`,
+    },
+    {
+      asset: tr(lang, '黄金'),
+      tilt: classify(goldV),
+      basis: `${tr(lang, '依据：')}${parts(['gold', 'liquidity'])}`,
+    },
+    {
+      asset: tr(lang, '国债 / 防守债券'),
+      tilt: classify(bondV),
+      basis: `${tr(lang, '依据：')}${parts(['credit-stress', 'yield-curve', 'anomalies'])}${tr(lang, '（避险方向）')}`,
+    },
+    {
+      asset: tr(lang, '现金'),
+      tilt: classify(cashV),
+      basis: agg.count > 0
+        ? lang === 'en'
+          ? `Overall stance ${agg.label}, keep reallocation optionality in defensive phases`
+          : `整体立场 ${agg.label}，防守期保留再配置期权`
+        : tr(lang, '暂无信号'),
+    },
   ]
 }
 
@@ -478,7 +508,7 @@ interface TrackSummaryRow {
   winRate12m: number
 }
 
-export function SignalBoardDashboard() {
+export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const [essentialsDone, setEssentialsDone] = useState(false)
   const [detailsDone, setDetailsDone] = useState(false)
   const [signals, setSignals] = useState<SignalInput[]>([])
@@ -495,9 +525,10 @@ export function SignalBoardDashboard() {
     highAnom: null,
   })
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
-  const [trackRecord, setTrackRecord] = useState<{ nameZh: string; row: TrackSummaryRow } | null>(null)
+  const [trackRecord, setTrackRecord] = useState<{ nameZh: string; nameEn: string; row: TrackSummaryRow } | null>(null)
   const [sources, setSources] = useState<SourceStatus[]>([])
   const retryKeyRef = useRef(0)
+  const loc = (path: string) => localizedPath(path, lang)
 
   const load = () => {
     const myKey = ++retryKeyRef.current
@@ -513,22 +544,22 @@ export function SignalBoardDashboard() {
 
     // 初始化源状态（pending），让用户立刻看到「在加载什么」
     setSources([
-      { id: 'regime', label: '宏观体制', state: 'pending' },
-      { id: 'anomalies', label: '风险异常', state: 'pending' },
-      { id: 'gold', label: '黄金', state: 'pending' },
-      { id: 'backtest', label: '回测快照', state: 'pending' },
-      { id: 'liquidity', label: '全球流动性', state: 'pending' },
-      ...ANALYSIS_MODULES.map((m) => ({ id: m.id, label: m.module, state: 'pending' as SourceState })),
+      { id: 'regime', label: tr(lang, '宏观体制'), state: 'pending' },
+      { id: 'anomalies', label: tr(lang, '风险异常'), state: 'pending' },
+      { id: 'gold', label: tr(lang, '黄金'), state: 'pending' },
+      { id: 'backtest', label: tr(lang, '回测快照'), state: 'pending' },
+      { id: 'liquidity', label: tr(lang, '全球流动性'), state: 'pending' },
+      ...ANALYSIS_MODULES.map((m) => ({ id: m.id, label: tr(lang, m.module), state: 'pending' as SourceState })),
     ])
 
     // 预占位：让信号网格立刻出现骨架卡片（按所有模块的并集）
     setSignals([
-      { id: 'regime', module: '宏观体制', title: '', direction: 0, confidence: 0, evidence: [], link: '/signals/regime', pending: true },
-      { id: 'anomalies', module: '风险异常', title: '', direction: 0, confidence: 0, evidence: [], link: '/signals/regime#anomalies', pending: true },
-      { id: 'gold', module: '黄金', title: '', direction: 0, confidence: 0, evidence: [], link: '/signals/gold', pending: true },
-      { id: 'liquidity', module: '全球流动性', title: '', direction: 0, confidence: 0, evidence: [], link: '/indicators/global-liquidity', pending: true },
+      { id: 'regime', module: tr(lang, '宏观体制'), title: '', direction: 0, confidence: 0, evidence: [], link: loc('/signals/regime'), pending: true },
+      { id: 'anomalies', module: tr(lang, '风险异常'), title: '', direction: 0, confidence: 0, evidence: [], link: loc('/signals/regime#anomalies'), pending: true },
+      { id: 'gold', module: tr(lang, '黄金'), title: '', direction: 0, confidence: 0, evidence: [], link: loc('/signals/gold'), pending: true },
+      { id: 'liquidity', module: tr(lang, '全球流动性'), title: '', direction: 0, confidence: 0, evidence: [], link: loc('/indicators/global-liquidity'), pending: true },
       ...ANALYSIS_MODULES.map((m) => ({
-        id: m.id, module: m.module, title: m.title, direction: 0 as Dir, confidence: 0, evidence: [], link: m.link, pending: true,
+        id: m.id, module: tr(lang, m.module), title: tr(lang, m.title), direction: 0 as Dir, confidence: 0, evidence: [], link: loc(m.link), pending: true,
       })),
     ])
 
@@ -546,18 +577,18 @@ export function SignalBoardDashboard() {
 
       if (regime.ok && regime.data) {
         const r = regime.data
-        newTiles.regimeLabel = r.label ?? null
+        newTiles.regimeLabel = regimeLabel(lang, r.regime)
         newTiles.regimeConf = r.confidence ?? null
         if (r.updatedAt) asof = r.updatedAt
         newSignals.push({
-          id: 'regime', module: '宏观体制',
-          title: `${r.label}（${r.regime}）`,
+          id: 'regime', module: tr(lang, '宏观体制'),
+          title: `${regimeLabel(lang, r.regime)}${lang === 'en' ? ` (${r.regime})` : `（${r.regime}）`}`,
           direction: REGIME_DIR[r.regime] ?? 0,
           confidence: r.confidence,
           evidence: (r.signals || []).slice(0, 6).map(
-            (s: any) => `${s.name}: ${s.value}（${s.score === 1 ? '利好' : s.score === -1 ? '利空' : '中性'}）`,
+            (s: any) => `${trApi(lang, String(s.name))}: ${s.value}${lang === 'en' ? ' (' : '（'}${s.score === 1 ? tr(lang, '利好') : s.score === -1 ? tr(lang, '利空') : tr(lang, '中性')}${lang === 'en' ? ')' : '）'}`,
           ),
-          link: '/signals/regime',
+          link: loc('/signals/regime'),
         })
       }
 
@@ -567,12 +598,14 @@ export function SignalBoardDashboard() {
         newTiles.highAnom = a.highCount ?? 0
         if (a.updatedAt) asof = a.updatedAt
         newSignals.push({
-          id: 'anomalies', module: '风险异常',
-          title: `${a.totalCount} 项异常告警（高/严重 ${a.highCount} 项）`,
+          id: 'anomalies', module: tr(lang, '风险异常'),
+          title: lang === 'en'
+            ? `${a.totalCount} anomaly alerts (High/Severe ${a.highCount})`
+            : `${a.totalCount} 项异常告警（高/严重 ${a.highCount} 项）`,
           direction: a.highCount >= 2 ? -1 : 0,
           confidence: Math.min(80, (a.totalCount || 0) * 15),
-          evidence: (a.anomalies || []).slice(0, 5).map((x: any) => `${x.title}: ${x.description}`),
-          link: '/signals/regime#anomalies',
+          evidence: (a.anomalies || []).slice(0, 5).map((x: any) => `${trApi(lang, String(x.title))}: ${trApi(lang, String(x.description))}`),
+          link: loc('/signals/regime#anomalies'),
         })
       }
 
@@ -581,12 +614,12 @@ export function SignalBoardDashboard() {
         newTiles.gold = gold.data.latest?.gold ?? null
         newTiles.dxy = gold.data.latest?.dxy ?? null
         newSignals.push({
-          id: 'gold', module: '黄金',
-          title: s.title,
+          id: 'gold', module: tr(lang, '黄金'),
+          title: tr(lang, s.title),
           direction: s.direction === 'bullish' ? 1 : s.direction === 'bearish' ? -1 : 0,
           confidence: s.confidence ?? 50,
-          evidence: (s.evidence || []).slice(0, 5),
-          link: '/signals/gold',
+          evidence: (s.evidence || []).slice(0, 5).map((e: any) => trApi(lang, String(e))),
+          link: loc('/signals/gold'),
         })
       }
 
@@ -607,7 +640,7 @@ export function SignalBoardDashboard() {
         const idxList: any[] = backtest.data.indexSummaries ?? []
         const sp = idxList.find((x: any) => x.symbol === '^GSPC') ?? idxList[0]
         const row = sp && lastValid ? sp.rows?.find((r: any) => r.regime === lastValid.regime) ?? null : null
-        setTrackRecord(sp && row ? { nameZh: String(sp.nameZh ?? '').replace('指数', ''), row } : null)
+        setTrackRecord(sp && row ? { nameZh: indexLabel('zh', sp.symbol, sp.nameZh), nameEn: indexLabel('en', sp.symbol, sp.nameZh), row } : null)
       } else {
         setTrackRecord(null)
       }
@@ -619,12 +652,12 @@ export function SignalBoardDashboard() {
           newTiles.netLiq = c.netLiquidityTrn ?? null
           newTiles.netLiqDelta = c.weeklyChangeTrn ?? null
           newSignals.push({
-            id: 'liquidity', module: '全球流动性',
-            title: `净流动性 ${c.netLiquidityTrn?.toFixed(2) ?? '--'}T · ${s.direction === 'expansion' ? '扩张' : s.direction === 'contraction' ? '收缩' : '中性'}`,
+            id: 'liquidity', module: tr(lang, '全球流动性'),
+            title: `${tr(lang, '净流动性 ')}${c.netLiquidityTrn?.toFixed(2) ?? '--'}T · ${s.direction === 'expansion' ? tr(lang, '扩张') : s.direction === 'contraction' ? tr(lang, '收缩') : tr(lang, '中性')}`,
             direction: dirFromSignal(s.direction),
             confidence: s.confidence ?? 50,
-            evidence: (s.evidence || []).slice(0, 3).map(String),
-            link: '/indicators/global-liquidity',
+            evidence: (s.evidence || []).slice(0, 3).map((e: any) => trApi(lang, String(e))),
+            link: loc('/indicators/global-liquidity'),
           })
         }
       }
@@ -635,10 +668,10 @@ export function SignalBoardDashboard() {
       ids.forEach((id, i) => {
         const r = [regime, anom, gold, liq][i]
         if (!r.ok) {
-          failedEssentials[id] = r.error || '该数据源加载失败'
+          failedEssentials[id] = r.error || tr(lang, '该数据源加载失败')
         }
       })
-      if (!backtest.ok) failedEssentials['regime'] = (failedEssentials['regime'] ?? '') + '（回测快照未就绪）'
+      if (!backtest.ok) failedEssentials['regime'] = (failedEssentials['regime'] ?? '') + tr(lang, '（回测快照未就绪）')
 
       // 合并：未到的 detail 卡片保留 pending
       setSignals((prev) => {
@@ -688,17 +721,17 @@ export function SignalBoardDashboard() {
         if (r.ok && r.data?.signal) {
           const sig = r.data.signal
           updates.push({
-            id: cfg.id, module: cfg.module, title: cfg.title,
+            id: cfg.id, module: tr(lang, cfg.module), title: tr(lang, cfg.title),
             direction: dirFromSignal(sig.direction),
             confidence: Math.round(sig.confidence ?? 50),
-            evidence: Array.isArray(sig.evidence) ? sig.evidence.slice(0, 3).map(String) : [],
-            link: cfg.link, pending: false,
+            evidence: Array.isArray(sig.evidence) ? sig.evidence.slice(0, 3).map((e: any) => trApi(lang, String(e))) : [],
+            link: loc(cfg.link), pending: false,
           })
         } else {
           updates.push({
-            id: cfg.id, module: cfg.module, title: cfg.title,
-            direction: 0, confidence: 0, evidence: [], link: cfg.link,
-            pending: false, error: r.error || '该数据源加载失败',
+            id: cfg.id, module: tr(lang, cfg.module), title: tr(lang, cfg.title),
+            direction: 0, confidence: 0, evidence: [], link: loc(cfg.link),
+            pending: false, error: r.error || tr(lang, '该数据源加载失败'),
           })
         }
       })
@@ -714,8 +747,8 @@ export function SignalBoardDashboard() {
 
   useEffect(load, [])
 
-  const agg = useMemo(() => computeAggregate(signals), [signals])
-  const alloc = useMemo(() => computeAllocation(signals, agg), [signals, agg])
+  const agg = useMemo(() => computeAggregate(signals, lang), [signals, lang])
+  const alloc = useMemo(() => computeAllocation(signals, agg, lang), [signals, agg, lang])
   const staleDays = staleDaysOf(updatedAt, Date.now())
   const failedCount = sources.filter((s) => s.state === 'failed').length
   const isLoading = !essentialsDone || !detailsDone
@@ -725,7 +758,7 @@ export function SignalBoardDashboard() {
   if (essentialsDone && detailsDone && !hasAnySignal) {
     return (
       <div className="flex flex-col gap-3">
-        <ErrorState message="所有数据源均加载失败，请稍后重试。" onRetry={load} />
+        <ErrorState message={tr(lang, '所有数据源均加载失败，请稍后重试。')} onRetry={load} />
         <SourceStatusBar sources={sources} failedCount={failedCount} onRetry={load} />
       </div>
     )
@@ -741,14 +774,14 @@ export function SignalBoardDashboard() {
     tiles.totalAnom == null
       ? '--'
       : tiles.totalAnom === 0
-        ? '无'
+        ? tr(lang, '无')
         : `${tiles.highAnom ?? 0} / ${tiles.totalAnom}`
   const anomSub =
     tiles.totalAnom == null
-      ? '加载中…'
+      ? tr(lang, '加载中…')
       : tiles.totalAnom === 0
-        ? '当前无异常告警'
-        : '高/严重 / 总数'
+        ? tr(lang, '当前无异常告警')
+        : tr(lang, '高/严重 / 总数')
   const anomTone = tiles.highAnom == null ? 'neutral' : tiles.highAnom > 0 ? 'warn' : 'up'
   const anomAccent = tiles.highAnom == null ? 'none' : tiles.highAnom > 0 ? 'red' : 'green'
 
@@ -760,9 +793,9 @@ export function SignalBoardDashboard() {
           role="alert"
           className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-xs"
         >
-          <span className="font-semibold text-warn">数据已 {staleDays} 天未更新</span>
+          <span className="font-semibold text-warn">{tr(lang, '数据已 ')}{staleDays}{tr(lang, ' 天未更新')}</span>
           <span className="text-ink-2">
-            定时同步可能失败（见 GitHub Actions / 数据同步 issue），以下信号与结论可能滞后，请以刷新后为准。
+            {tr(lang, '定时同步可能失败（见 GitHub Actions / 数据同步 issue），以下信号与结论可能滞后，请以刷新后为准。')}
           </span>
         </div>
       )}
@@ -789,13 +822,13 @@ export function SignalBoardDashboard() {
             </div>
             <div className="min-w-0">
               <div className="font-mono text-2xs text-ink-3">
-                {agg.count} 路实体信号加权 · 权重 = 信号置信度
+                {agg.count}{tr(lang, ' 路实体信号加权 · 权重 = 信号置信度')}
                 {updatedLabel && (
-                  <span className="ml-2 text-ink-3/80">更新于 {updatedLabel}</span>
+                  <span className="ml-2 text-ink-3/80">{tr(lang, '更新于 ')}{updatedLabel}</span>
                 )}
               </div>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
-                <strong className="font-medium text-ink">今日推演：</strong>
+                <strong className="font-medium text-ink">{tr(lang, '今日推演：')}</strong>
                 {agg.stance}
               </p>
             </div>
@@ -809,15 +842,15 @@ export function SignalBoardDashboard() {
         {essentialsDone && agg.count > 0 && (
           <div className="mt-4 border-t border-line pt-3">
             <div className="mb-2 flex items-baseline justify-between">
-              <span className="font-mono text-2xs uppercase tracking-wider text-ink-3">配置倾向</span>
-              <span className="text-2xs text-ink-3">由参与信号方向加权推导 · 研究参考</span>
+              <span className="font-mono text-2xs uppercase tracking-wider text-ink-3">{tr(lang, '配置倾向')}</span>
+              <span className="text-2xs text-ink-3">{tr(lang, '由参与信号方向加权推导 · 研究参考')}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               {alloc.map((a) => (
                 <div key={a.asset} className="rounded-md border border-line bg-surface-2 px-3 py-2">
                   <div className="text-2xs text-ink-2">{a.asset}</div>
                   <div className={`num mt-0.5 text-base font-bold ${TILT_TONE[a.tilt]}`}>
-                    {TILT_LABEL[a.tilt]}
+                    {tr(lang, TILT_LABEL[a.tilt])}
                   </div>
                   <div className="mt-1 text-2xs leading-snug text-ink-3">{a.basis}</div>
                 </div>
@@ -830,51 +863,51 @@ export function SignalBoardDashboard() {
       {/* 顶部 6 个核心指标：3×2 网格，失败显示 -- 而非 0 */}
       <div className="grid gap-2 sm:grid-cols-3">
         <StatTile
-          label="S&P500 最新"
+          label={tr(lang, 'S&P500 最新')}
           value={tiles.sp500 != null ? `$${tiles.sp500.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '--'}
           sub={
             !essentialsDone
-              ? '加载中…'
+              ? tr(lang, '加载中…')
               : tiles.regimeLabel && tiles.regimeMonths != null
-                ? `${tiles.regimeLabel} · ${tiles.regimeMonths} 月`
-                : tiles.regimeLabel ?? '体制未就绪'
+                ? `${tiles.regimeLabel} · ${tiles.regimeMonths}${tr(lang, ' 月')}`
+                : tiles.regimeLabel ?? tr(lang, '体制未就绪')
           }
           accent="blue"
         />
         <StatTile
-          label="金价 / 美元指数"
+          label={tr(lang, '金价 / 美元指数')}
           value={tiles.gold != null ? fmt(tiles.gold) : '--'}
-          sub={tiles.dxy != null ? `DXY ${fmt(tiles.dxy)}` : '美元指数未就绪'}
+          sub={tiles.dxy != null ? `DXY ${fmt(tiles.dxy)}` : tr(lang, '美元指数未就绪')}
           accent="gold"
         />
         <StatTile
-          label="净流动性"
+          label={tr(lang, '净流动性')}
           value={fmtTrillions(tiles.netLiq)}
           sub={
             tiles.netLiqDelta != null
-              ? `${tiles.netLiqDelta >= 0 ? '+' : ''}${tiles.netLiqDelta.toFixed(2)}T / 周`
-              : '周变化'
+              ? `${tiles.netLiqDelta >= 0 ? '+' : ''}${tiles.netLiqDelta.toFixed(2)}${tr(lang, 'T / 周')}`
+              : tr(lang, '周变化')
           }
           accent="cyan"
           tone={tiles.netLiqDelta != null && tiles.netLiqDelta < 0 ? 'down' : 'neutral'}
         />
         <StatTile
-          label="风险异常"
+          label={tr(lang, '风险异常')}
           value={anomValue}
           sub={anomSub}
           accent={anomAccent}
           tone={anomTone}
         />
         <StatTile
-          label="体制置信度"
+          label={tr(lang, '体制置信度')}
           value={tiles.regimeConf != null ? `${tiles.regimeConf}%` : '--'}
-          sub={tiles.regimeLabel ?? (essentialsDone ? '体制未就绪' : '加载中…')}
+          sub={tiles.regimeLabel ?? (essentialsDone ? tr(lang, '体制未就绪') : tr(lang, '加载中…'))}
           accent={tiles.regimeConf != null && tiles.regimeConf > 60 ? 'green' : 'gold'}
         />
         <StatTile
-          label="加载进度"
+          label={tr(lang, '加载进度')}
           value={`${sources.filter((s) => s.state === 'ok').length} / ${sources.length}`}
-          sub={isLoading ? '数据采集中…' : failedCount > 0 ? `${failedCount} 路失败` : '全部就绪'}
+          sub={isLoading ? tr(lang, '数据采集中…') : failedCount > 0 ? `${failedCount}${tr(lang, ' 路失败')}` : tr(lang, '全部就绪')}
           accent={failedCount > 0 ? 'red' : 'green'}
         />
       </div>
@@ -882,21 +915,21 @@ export function SignalBoardDashboard() {
       {/* 信号战绩：当前体制的历史前瞻表现（记分卡） */}
       {trackRecord && (
         <MacroCard
-          title={`信号战绩 · 当前体制「${REGIME_LABELS[trackRecord.row.regime] ?? trackRecord.row.regime}」历史兑现`}
+          title={`${tr(lang, '信号战绩 · 当前体制「')}${regimeLabel(lang, trackRecord.row.regime)}${tr(lang, '」历史兑现')}`}
           padding="sm"
         >
           <p className="mb-2 text-2xs leading-relaxed text-ink-3">
-            历史上该体制共出现 {trackRecord.row.count} 个月，{trackRecord.nameZh || '代表指数'}在其后 1/3/6/12 个月的平均涨跌幅与上涨概率（胜率）。
-            这是当前体制信号的方向性证据，不构成对未来收益的保证。
+            {tr(lang, '历史上该体制共出现 ')}{trackRecord.row.count}{tr(lang, ' 个月，')}{lang === 'en' ? (trackRecord.nameEn || tr(lang, '代表指数')) : (trackRecord.nameZh || tr(lang, '代表指数'))}{tr(lang, '在其后 1/3/6/12 个月的平均涨跌幅与上涨概率（胜率）。')}
+            {tr(lang, '这是当前体制信号的方向性证据，不构成对未来收益的保证。')}
           </p>
           {/* 兑现路径：4 个视野一排，收益方向着色 + 胜率进度条。
               这是用户最关心的卡片，做出与普通数据卡不同的视觉权重 */}
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {([
-              ['1 个月后', trackRecord.row.avgReturn1m, trackRecord.row.winRate1m],
-              ['3 个月后', trackRecord.row.avgReturn3m, trackRecord.row.winRate3m],
-              ['6 个月后', trackRecord.row.avgReturn6m, trackRecord.row.winRate6m],
-              ['12 个月后', trackRecord.row.avgReturn12m, trackRecord.row.winRate12m],
+              [tr(lang, '1 个月后'), trackRecord.row.avgReturn1m, trackRecord.row.winRate1m],
+              [tr(lang, '3 个月后'), trackRecord.row.avgReturn3m, trackRecord.row.winRate3m],
+              [tr(lang, '6 个月后'), trackRecord.row.avgReturn6m, trackRecord.row.winRate6m],
+              [tr(lang, '12 个月后'), trackRecord.row.avgReturn12m, trackRecord.row.winRate12m],
             ] as [string, number, number][]).map(([h, ret, win]) => {
               const positive = ret >= 0
               const strong = win >= 0.75
@@ -914,7 +947,7 @@ export function SignalBoardDashboard() {
                         strong ? 'border-up/40 text-up' : 'border-line text-ink-2'
                       }`}
                     >
-                      胜率 {Math.round(win * 100)}%
+                      {tr(lang, '胜率')} {Math.round(win * 100)}%
                     </span>
                   </div>
                   <div className={`num mt-1.5 text-xl font-bold leading-none ${positive ? 'text-up' : 'text-down'}`}>
@@ -950,7 +983,7 @@ export function SignalBoardDashboard() {
       </div>
 
       <p className="text-xs leading-relaxed text-ink-3">
-        组合信号板为多模块信号加权研究工具：权重 = 各信号置信度（黄金定价残差、宏观体制、风险异常、宏观共识、收益率曲线、通胀锚定、跨资产相关性、信用压力、全球流动性）。所有结论均附证据链，仅供研究参考，不构成投资建议。
+        {tr(lang, '组合信号板为多模块信号加权研究工具：权重 = 各信号置信度（黄金定价残差、宏观体制、风险异常、宏观共识、收益率曲线、通胀锚定、跨资产相关性、信用压力、全球流动性）。所有结论均附证据链，仅供研究参考，不构成投资建议。')}
       </p>
     </div>
   )

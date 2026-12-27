@@ -1,0 +1,83 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import CommodityDashboard from '../../../components/CommodityDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/indicators/commodities']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Indicators', href: '/en/indicators' },
+  { label: 'Commodities' },
+]
+const relatedSearches = PAGE_NAV['/indicators/commodities'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/indicators/commodities"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Commodities"
+      subtitle="WTI · Brent · Natural gas · Copper · Iron ore · Global commodity composite"
+    />
+
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Reading rules:</strong> industrial metals and energy
+        <strong class="text-ink">rising together</strong> = demand expansion, pro-cyclical;
+        energy up while metals <strong class="text-ink">fall</strong> = supply shock, stagflation risk;
+        <strong class="text-ink">across-the-board declines</strong> = demand contraction, deflationary pressure.
+        The <strong class="text-ink">IMF global commodity price index</strong> anchors the overall level:
+        rising alongside the five benchmark series = warming inflation.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Commodities</strong> cross-check both inflation and aggregate demand.
+        Equity prices reflect expectations of corporate earnings, while commodity prices reflect
+        <strong class="text-ink">actual physical supply and demand right now</strong> — they rarely lie,
+        which is why they often serve as the macro “lie detector”: when the bond market says inflation
+        will fall but commodities disagree, commodities are usually right.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">WTI / Brent crude</strong> — the world’s most important energy
+          benchmarks. Oil passes through transport, chemicals and electricity, making it the most
+          direct source of supply-shock CPI pressure. A widening Brent−WTI spread usually signals
+          regional transport bottlenecks or a geopolitical premium.
+        </li>
+        <li>
+          <strong class="text-ink">Henry Hub natural gas</strong> — the US natural gas benchmark.
+          Unlike crude, gas is highly regional and driven more by local weather and power generation,
+          so it frequently decouples from oil.
+        </li>
+        <li>
+          <strong class="text-ink">Copper</strong> — the industrial metal with the strongest macro
+          signal (“Dr. Copper”). Used in wiring, construction and renewables, it is highly sensitive
+          to global manufacturing activity and often turns ahead of industrial production data.
+        </li>
+        <li>
+          <strong class="text-ink">Iron ore</strong> — the input for steel, mainly reflecting
+          physical infrastructure and property construction work. Comparing it with copper separates
+          “manufacturing activity” from “construction investment intensity”.
+        </li>
+        <li>
+          <strong class="text-ink">Gold/oil ratio</strong> — gold (USD/oz) ÷ WTI (USD/barrel).
+          A rising ratio usually indicates stronger safe-haven demand or weaker physical demand,
+          offering a side reading on risk appetite.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <CommodityDashboard lang="en" client:visible />
+  </div>
+</Layout>

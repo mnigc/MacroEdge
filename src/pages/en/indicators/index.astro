@@ -1,0 +1,44 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { IndicatorsOverview } from '../../../components/IndicatorsOverview'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/indicators']
+const breadcrumb = [{ label: 'Home', href: '/en' }, { label: 'Indicators' }]
+const relatedSearches = PAGE_NAV['/indicators'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/indicators"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Macro Indicators Overview"
+      subtitle="Liquidity · Commodities · Inflation · Leading indicators — latest key readings and entry points"
+    />
+
+    <IndicatorsOverview lang="en" client:visible />
+
+    <section class="mt-4 rounded-lg border border-line bg-surface p-4">
+      <h2 class="font-mono text-2xs uppercase tracking-wider text-ink-3">How to use this page</h2>
+      <p class="mt-2 text-xs leading-relaxed text-ink-2">
+        Scan the current readings across all four dimensions first, spot which one has moved
+        noticeably, then open the matching indicator page for historical curves and percentiles.
+        Indicators describe state, not buy or sell signals; for the conclusion layer see the
+        <a href="/en/signal-board" class="text-info hover:text-accent-hover">Macro Signal Board</a>,
+        and for calculation definitions see the
+        <a href="/en/method" class="text-info hover:text-accent-hover">Methodology</a>.
+      </p>
+    </section>
+  </div>
+</Layout>

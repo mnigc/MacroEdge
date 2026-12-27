@@ -133,3 +133,41 @@ export const DIRECTION_EN: Record<string, string> = {
   positive: 'Positive',
   negative: 'Negative',
 }
+
+/** 信号强度英文枚举 */
+export const STRENGTH_EN: Record<string, string> = {
+  weak: 'Weak',
+  moderate: 'Moderate',
+  strong: 'Strong',
+  extreme: 'Extreme',
+}
+
+/** 信用压力合并状态英文枚举 */
+export const STRESS_EN: Record<string, string> = {
+  normal: 'Normal',
+  elevated: 'Elevated',
+  high_stress: 'High Stress',
+}
+
+/** 通胀预期锚定状态英文枚举 */
+export const ANCHOR_EN: Record<string, string> = {
+  anchored: 'Anchored',
+  drifting: 'Drifting',
+  deanchored: 'De-anchored',
+}
+
+/** 收益率曲线信号英文枚举 */
+export const CURVE_SIGNAL_EN: Record<string, string> = {
+  strong_buy: 'Strong Bullish',
+  buy: 'Bullish',
+  neutral: 'Neutral',
+  warning: 'Warning',
+  strong_warning: 'Strong Warning',
+}
+
+/** 跨资产联动体制英文枚举 */
+export const CROSS_REGIME_EN: Record<string, string> = {
+  normal_correlation: 'Normal Correlation',
+  flight_to_quality: 'Flight to Quality',
+  contagion: 'Contagion',
+}

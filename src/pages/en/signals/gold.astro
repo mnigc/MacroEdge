@@ -1,0 +1,85 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import { GoldDecisionDashboard } from '../../../components/signals/GoldDecisionDashboard'
+
+const description =
+  'Gold price signal analysis: rolling gold–DXY correlation (20/60/120d), real-yield (DFII10) pricing residual z-score, central bank buying, 20/60d momentum and event backtests, producing over/undervaluation readings.'
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: 'Gold Price Signal Analysis Dataset',
+  description,
+  keywords: 'gold price, DXY, US dollar index, real yield, DFII10, T10YIE, pricing residual, central bank gold buying, FRED',
+  creator: { '@type': 'Organization', name: 'Economy Manual' },
+  distribution: { '@type': 'DataDownload', encodingFormat: 'text/html' },
+  variableMeasured: [
+    { '@type': 'PropertyValue', name: 'GLD', unitText: 'USD' },
+    { '@type': 'PropertyValue', name: 'DXY', unitText: 'index' },
+    { '@type': 'PropertyValue', name: 'DFII10', unitText: 'percent' },
+    { '@type': 'PropertyValue', name: 'T10YIE', unitText: 'percent' },
+  ],
+  temporalCoverage: '2010-01-01/..',
+}
+
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Signals', href: '/en/signal-board' },
+  { label: 'Gold Price' },
+]
+---
+
+<Layout
+  title="Gold · US Dollar · Real Yield Signals - MACRO EDGE"
+  description={description}
+  canonical="/signals/gold"
+  jsonLd={jsonLd}
+  breadcrumb={breadcrumb}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Gold · US Dollar · Real Yield Signals"
+      subtitle="Rolling gold–USD return correlation · pricing residual · de-anchoring event study"
+    />
+
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Overall assessment:</strong> the residual z-score and correlation state are the primary decision inputs. A strongly positive residual together with correlation breakdown points to gold being rich versus fundamentals (caution); a strongly negative residual points to undervaluation (watch).
+        <span class="text-warn">Shaded blocks on the residual chart</span> mark persistent over/undervaluation, and <span class="text-warn">vertical lines on the correlation chart</span> mark breakdowns or a switch to positive correlation.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Gold price</strong> is anchored on the classic inverse gold–dollar relationship, overlaid with real-yield pricing and residual tests to judge whether gold is rich or cheap relative to fundamentals, with historical event backtests validating the signals.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">Rolling gold–DXY return correlation (20 / 60 / 120d)</strong> — the classic regime is negative (dollar up, gold down). 20d captures short-term shocks, 60d is the baseline, 120d reflects structural shifts.
+        </li>
+        <li>
+          <strong class="text-ink">Correlation state (based on 60d correlation)</strong> — normal negative (&lt; −0.4, paradigm intact); weakening (−0.4 to −0.15); breakdown (−0.15 to 0.15, priced by geopolitics / safe-haven demand); positive regime (&gt; 0.15, gold and dollar moving together).
+        </li>
+        <li>
+          <strong class="text-ink">Real yield DFII10 (10Y TIPS)</strong> — the opportunity cost of holding gold. Rising real yields weigh on gold; falling real yields support it; the most stable long-run driver.
+        </li>
+        <li>
+          <strong class="text-ink">Breakeven inflation T10YIE (10Y Breakeven)</strong> — market inflation expectations. Rising expectations support gold's inflation-hedge appeal; falling expectations weigh on it.
+        </li>
+        <li>
+          <strong class="text-ink">Pricing residual z (two-factor model: real yield + DXY 20d momentum)</strong> — standardised over a rolling 1-year window. z ≥ 2 = overvalued (bearish signal), z ≤ −2 = undervalued (bullish signal), with the 5-year percentile as context.
+        </li>
+        <li>
+          <strong class="text-ink">Gold momentum 20D / 60D</strong> — cumulative log returns. Positive = uptrend, negative = downtrend; 20d short-term, 60d medium-term.
+        </li>
+        <li>
+          <strong class="text-ink">Event study</strong> — backtests forward gold returns at 20/60/120d after each signal trigger (win rate, median, percentiles), accumulating automatically when samples are insufficient.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <GoldDecisionDashboard lang="en" client:visible />
+  </div>
+</Layout>

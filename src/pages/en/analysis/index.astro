@@ -1,0 +1,93 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/analysis']
+const breadcrumb = [{ label: 'Home', href: '/en' }, { label: 'Analysis' }]
+const relatedSearches = PAGE_NAV['/analysis'].relatedSearches
+
+const modules = [
+  {
+    href: '/en/analysis/yield-curve',
+    title: 'Yield Curve',
+    lead: 'Curve shape & recession outlook',
+    desc: '10Y−2Y spread with 1Y / 5Y percentiles, Nelson-Siegel level / slope / curvature factors, inversion duration and historical forward returns after regime shifts.',
+  },
+  {
+    href: '/en/analysis/inflation-anchor',
+    title: 'Inflation Expectations Anchor',
+    lead: 'Are long-term expectations unanchored?',
+    desc: '10Y breakeven deviation from the 2% target, 252-day z-score and percentile, 5Y5Y forward, TIPS real-yield curve, and expected-minus-realised gap.',
+  },
+  {
+    href: '/en/analysis/credit-stress',
+    title: 'Credit Stress',
+    lead: 'Are funding conditions deteriorating?',
+    desc: 'BBB and high-yield spread levels, historical percentiles and changes, rate–credit cross stress, and forward S&P 500 performance after high-stress episodes.',
+  },
+  {
+    href: '/en/analysis/cross-asset',
+    title: 'Cross-Asset Linkage',
+    lead: 'Confirmation or divergence across assets?',
+    desc: '63-day rolling correlations across equities, bonds, gold, commodities and the dollar, correlation matrix, diversification score and linkage regimes.',
+  },
+  {
+    href: '/en/analysis/macro-consensus',
+    title: 'Macro Consensus',
+    lead: 'Do the five signals agree?',
+    desc: 'Weighted z-score across Fed balance sheet, VIX, 10Y−2Y spread, 10Y inflation expectations and BBB credit spread, with a GDP nowcast cross-check.',
+  },
+]
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/analysis"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Macro Analysis Overview"
+      subtitle="Indicators combined: yield curve · inflation expectations · credit · cross-asset · consensus"
+    />
+
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        modules.map((m) => (
+          <a
+            href={m.href}
+            class="group flex flex-col rounded-lg border border-line bg-surface p-4 transition-colors duration-1 ease-terminal hover:border-line-strong hover:bg-surface-2"
+          >
+            <span class="font-mono text-2xs uppercase tracking-wider text-ink-3">{m.lead}</span>
+            <span class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="text-md font-semibold text-ink group-hover:text-accent-hover">{m.title}</span>
+              <span class="shrink-0 text-2xs text-info">Open →</span>
+            </span>
+            <span class="mt-1.5 text-xs leading-relaxed text-ink-2">{m.desc}</span>
+          </a>
+        ))
+      }
+    </div>
+
+    <section class="mt-4 rounded-lg border border-line bg-surface p-4">
+      <h2 class="font-mono text-2xs uppercase tracking-wider text-ink-3">How to read these analyses</h2>
+      <p class="mt-2 text-xs leading-relaxed text-ink-2">
+        Each analysis page presents “signal direction + confidence + evidence chain + historical
+        backtest”, and feeds directly into the
+        <a href="/en/signal-board" class="text-info hover:text-accent-hover">Macro Signal Board</a>
+        weighting. Calculation definitions and limitations are on the
+        <a href="/en/method" class="text-info hover:text-accent-hover">Methodology</a> page;
+        for the underlying series, see the
+        <a href="/en/indicators" class="text-info hover:text-accent-hover">Indicators Overview</a>.
+      </p>
+    </section>
+  </div>
+</Layout>

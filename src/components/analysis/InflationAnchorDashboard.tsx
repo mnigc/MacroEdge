@@ -8,6 +8,9 @@ import { MacroCard } from '../ui/MacroCard'
 import { StatTile } from '../ui/StatTile'
 import { DataTable } from '../ui/DataTable'
 import { ANCHOR_CN, DIRECTION_CN, cn } from '../../lib/labels'
+import { ANCHOR_EN, DIRECTION_EN } from '../../i18n/terms'
+import { tr, type Lang } from '../../i18n'
+import { trApi } from '../../i18n/apiText'
 import {
   categoryAxis, chartAnimation, chartDataZoom, chartGrid, chartLegend,
   chartTooltip, lineSeries, valueAxis, markLine, thresholdLine, defaultZoomStart,
@@ -37,7 +40,7 @@ const DIR_TONE: Record<string, 'up' | 'down' | 'neutral'> = { dovish: 'up', hawk
 const pp = (v: number | null) => v != null ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}` : '--'
 const pct3 = (v: any) => v == null ? '--' : `${Number(v).toFixed(3)}%`
 
-export default function InflationAnchorDashboard() {
+export default function InflationAnchorDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const [data, setData] = useState<Data | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -47,11 +50,11 @@ export default function InflationAnchorDashboard() {
     let alive = true
     fetch('/api/v1/analysis/inflation-anchor.json')
       .then(r => r.json())
-      .then(j => { if (!alive) return; if (j.success) setData(j.data); else setError(j.error || '加载失败') })
+      .then(j => { if (!alive) return; if (j.success) setData(j.data); else setError(j.error || tr(lang, '加载失败')) })
       .catch(e => alive && setError(e.message))
       .finally(() => alive && setLoading(false))
     return () => { alive = false }
-  }, [])
+  }, [lang])
 
   const zoom = defaultZoomStart
 
@@ -61,21 +64,21 @@ export default function InflationAnchorDashboard() {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, { valueFormatter: pct3 }),
-      legend: chartLegend(t, series.map(s => s.name)),
+      legend: chartLegend(t, series.map(s => trApi(lang, s.name))),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, { name: '%', nameTextStyle: { color: t.text3, fontSize: 10 } }),
       dataZoom: [chartDataZoom(t, { start: zoom(dates.length), end: 100 })],
       series: series.map((s, i) =>
-        lineSeries(s.name, s.data, t.series[i], {
+        lineSeries(trApi(lang, s.name), s.data, t.series[i], {
           lineStyle: { width: 1.2 },
           markLine: i === 0 ? markLine([
-            thresholdLine(data.currentSnapshot.fedTargetPct, t.accent, '联储目标 2%'),
+            thresholdLine(data.currentSnapshot.fedTargetPct, t.accent, tr(lang, '联储目标 2%')),
           ]) : undefined,
         }),
       ),
     } as EChartsOption
-  }, [data, t])
+  }, [data, t, lang])
 
   const devOption = useMemo<EChartsOption | null>(() => {
     if (!data?.breakevenHistory) return null
@@ -89,7 +92,7 @@ export default function InflationAnchorDashboard() {
       yAxis: valueAxis(t),
       dataZoom: [chartDataZoom(t, { start: zoom(dates.length), end: 100 })],
       series: [{
-        name: '偏差',
+        name: tr(lang, '偏差'),
         type: 'bar',
         data: devData.map(v => ({ value: v, itemStyle: { color: v != null && v >= 0 ? t.downSoft : t.upSoft } })),
         markLine: markLine([
@@ -101,7 +104,7 @@ export default function InflationAnchorDashboard() {
         ]),
       }],
     } as EChartsOption
-  }, [data, t])
+  }, [data, t, lang])
 
   const termOption = useMemo<EChartsOption | null>(() => {
     if (!data?.termHistory) return null
@@ -109,16 +112,16 @@ export default function InflationAnchorDashboard() {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, { valueFormatter: pct3 }),
-      legend: chartLegend(t, series.map(s => s.name)),
+      legend: chartLegend(t, series.map(s => trApi(lang, s.name))),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, { name: '%', nameTextStyle: { color: t.text3, fontSize: 10 } }),
       dataZoom: [chartDataZoom(t, { start: zoom(dates.length), end: 100 })],
-      series: series.map((s, i) => lineSeries(s.name, s.data, t.series[i], {
+      series: series.map((s, i) => lineSeries(trApi(lang, s.name), s.data, t.series[i], {
         lineStyle: { width: 1.2 },
       })),
     } as EChartsOption
-  }, [data, t])
+  }, [data, t, lang])
 
   const ryOption = useMemo<EChartsOption | null>(() => {
     if (!data?.realYieldHistory) return null
@@ -126,39 +129,40 @@ export default function InflationAnchorDashboard() {
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, { valueFormatter: pct3 }),
-      legend: chartLegend(t, series.map(s => s.name)),
+      legend: chartLegend(t, series.map(s => trApi(lang, s.name))),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, { name: '%', nameTextStyle: { color: t.text3, fontSize: 10 } }),
       dataZoom: [chartDataZoom(t, { start: zoom(dates.length), end: 100 })],
-      series: series.map((s, i) => lineSeries(s.name, s.data, t.series[i], {
+      series: series.map((s, i) => lineSeries(trApi(lang, s.name), s.data, t.series[i], {
         lineStyle: { width: 1.2 },
       })),
     } as EChartsOption
-  }, [data, t])
+  }, [data, t, lang])
 
   const gapOption = useMemo<EChartsOption | null>(() => {
     if (!data?.inflationGap) return null
     const { dates, breakeven10y, cpiYoy, gap } = data.inflationGap
+    const legend = ['10Y 盈亏平衡', 'CPI YoY', '预期-实际缺口'].map((s) => tr(lang, s))
     return {
       ...chartAnimation,
       tooltip: chartTooltip(t, { valueFormatter: (v: any) => v == null ? '--' : `${Number(v).toFixed(2)}%` }),
-      legend: chartLegend(t, ['10Y 盈亏平衡', 'CPI YoY', '预期-实际缺口']),
+      legend: chartLegend(t, legend),
       grid: chartGrid({ top: 32, bottom: 32 }),
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t, { name: '%', nameTextStyle: { color: t.text3, fontSize: 10 } }),
       dataZoom: [chartDataZoom(t, { start: zoom(dates.length), end: 100 })],
       series: [
-        lineSeries('10Y 盈亏平衡', breakeven10y, t.series[0], { lineStyle: { width: 1.3 } }),
-        lineSeries('CPI YoY', cpiYoy, t.series[1], { lineStyle: { width: 1.2, type: 'dashed' } }),
+        lineSeries(legend[0], breakeven10y, t.series[0], { lineStyle: { width: 1.3 } }),
+        lineSeries(legend[1], cpiYoy, t.series[1], { lineStyle: { width: 1.2, type: 'dashed' } }),
         {
-          name: '预期-实际缺口',
+          name: legend[2],
           type: 'bar',
           data: gap.map(v => ({ value: v, itemStyle: { color: v != null && v >= 0 ? t.downSoft : t.upSoft } })),
         },
       ],
     } as EChartsOption
-  }, [data, t])
+  }, [data, t, lang])
 
   const zOption = useMemo<EChartsOption | null>(() => {
     if (!data?.zScoreHistory) return null
@@ -170,7 +174,7 @@ export default function InflationAnchorDashboard() {
       xAxis: categoryAxis(t, dates),
       yAxis: valueAxis(t),
       dataZoom: [chartDataZoom(t, { start: zoom(dates.length), end: 100 })],
-      series: [lineSeries('滚动 Z-Score', arr, t.accent, {
+      series: [lineSeries(tr(lang, '滚动 Z-Score'), arr, t.accent, {
         lineStyle: { width: 1.3 },
         markLine: markLine([
           thresholdLine(0, t.border),
@@ -181,11 +185,11 @@ export default function InflationAnchorDashboard() {
         ]),
       })],
     } as EChartsOption
-  }, [data, t])
+  }, [data, t, lang])
 
-  if (loading) return <LoadingSkeleton type="chart" />
+  if (loading) return <LoadingSkeleton type="chart" lang={lang} />
   if (error) return <ErrorState message={error} />
-  if (!data) return <EmptyState title="暂无数据" />
+  if (!data) return <EmptyState title={tr(lang, '暂无数据')} />
 
   const a = data.anchorDeviation
   const statusTone = STATUS_TONE[a.anchorStatus] || 'neutral'
@@ -194,94 +198,100 @@ export default function InflationAnchorDashboard() {
   const pct = (v: number | null) => v != null ? `${v.toFixed(0)}%` : '--'
   const rY = data.realYieldCurve.values.map(v => v != null ? `${v.toFixed(2)}%` : '--').join(' / ')
   const cur = data.currentSnapshot
+  const anchorStatusLabel = lang === 'en'
+    ? cn(ANCHOR_EN, a.anchorStatus)
+    : cn(ANCHOR_CN, a.anchorStatus)
+  const dirLabel = lang === 'en'
+    ? cn(DIRECTION_EN, data.signal.direction)
+    : cn(DIRECTION_CN, data.signal.direction)
 
   return (
     <div className="space-y-4">
       <MacroCard accent={STATUS_ACCENT[a.anchorStatus] || 'none'}>
         <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-4">
-          <StatTile label="5Y 盈亏平衡" value={cur.breakeven5y != null ? `${cur.breakeven5y.toFixed(2)}%` : '--'} sub={cur.realYield5y != null ? `实际利率 ${cur.realYield5y.toFixed(2)}%` : undefined} />
-          <StatTile label="10Y 盈亏平衡" value={cur.breakeven10y != null ? `${cur.breakeven10y.toFixed(2)}%` : '--'} sub={cur.realYield10y != null ? `实际利率 ${cur.realYield10y.toFixed(2)}%` : undefined} />
-          <StatTile label="10Y 偏差" value={a.currentDeviation10y != null ? `${pp(a.currentDeviation10y)}%` : '--'} sub="偏离联储 2% 目标" tone={statusTone} />
-          <StatTile label="Z-Score" value={a.zScore != null ? a.zScore.toFixed(2) : '--'} sub="252 日滚动" tone={zTone} />
-          <StatTile label="1Y 分位" value={pct(a.percentile1y)} sub={a.percentile5y != null ? `5Y 分位 ${a.percentile5y.toFixed(0)}%` : undefined} />
-          <StatTile label="5Y5Y 远期" value={data.termStructure.fwd5y5y != null ? `${data.termStructure.fwd5y5y.toFixed(2)}%` : '--'} sub="2×10Y − 5Y 换算" />
-          <StatTile label="5Y-10Y 斜率" value={pp(data.termStructure.slope5y10y)} sub={`近1M ${pp(data.momentum.chg1m)}pp`} tone={data.termStructure.slope5y10y != null && data.termStructure.slope5y10y >= 0 ? 'warn' : 'info'} />
-          <StatTile label="状态" value={cn(ANCHOR_CN, a.anchorStatus)} sub={data.updatedAt} tone={statusTone} />
+          <StatTile label={tr(lang, '5Y 盈亏平衡')} value={cur.breakeven5y != null ? `${cur.breakeven5y.toFixed(2)}%` : '--'} sub={cur.realYield5y != null ? `${tr(lang, '实际利率 ')}${cur.realYield5y.toFixed(2)}%` : undefined} />
+          <StatTile label={tr(lang, '10Y 盈亏平衡')} value={cur.breakeven10y != null ? `${cur.breakeven10y.toFixed(2)}%` : '--'} sub={cur.realYield10y != null ? `${tr(lang, '实际利率 ')}${cur.realYield10y.toFixed(2)}%` : undefined} />
+          <StatTile label={tr(lang, '10Y 偏差')} value={a.currentDeviation10y != null ? `${pp(a.currentDeviation10y)}%` : '--'} sub={tr(lang, '偏离联储 2% 目标')} tone={statusTone} />
+          <StatTile label="Z-Score" value={a.zScore != null ? a.zScore.toFixed(2) : '--'} sub={tr(lang, '252 日滚动')} tone={zTone} />
+          <StatTile label={tr(lang, '1Y 分位')} value={pct(a.percentile1y)} sub={a.percentile5y != null ? `${tr(lang, '5Y 分位 ')}${a.percentile5y.toFixed(0)}%` : undefined} />
+          <StatTile label={tr(lang, '5Y5Y 远期')} value={data.termStructure.fwd5y5y != null ? `${data.termStructure.fwd5y5y.toFixed(2)}%` : '--'} sub={tr(lang, '2×10Y − 5Y 换算')} />
+          <StatTile label={tr(lang, '5Y-10Y 斜率')} value={pp(data.termStructure.slope5y10y)} sub={`${tr(lang, '近1M ')}${pp(data.momentum.chg1m)}pp`} tone={data.termStructure.slope5y10y != null && data.termStructure.slope5y10y >= 0 ? 'warn' : 'info'} />
+          <StatTile label={tr(lang, '状态')} value={anchorStatusLabel} sub={data.updatedAt} tone={statusTone} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-3">
-          <span className={`font-semibold ${dirTone === 'up' ? 'text-up' : dirTone === 'down' ? 'text-down' : ''}`}>{cn(DIRECTION_CN, data.signal.direction)}</span>
-          <span>置信度 {data.signal.confidence}%</span>
-          <span>{a.anchorDesc}</span>
+          <span className={`font-semibold ${dirTone === 'up' ? 'text-up' : dirTone === 'down' ? 'text-down' : ''}`}>{dirLabel}</span>
+          <span>{tr(lang, '置信度 ')}{data.signal.confidence}%</span>
+          <span>{trApi(lang, a.anchorDesc)}</span>
           {data.inflationGap.currentGap != null && (
-            <span>预期溢价 <span className="num">{data.inflationGap.currentGap.toFixed(2)}%</span></span>
+            <span>{tr(lang, '预期溢价 ')}<span className="num">{data.inflationGap.currentGap.toFixed(2)}%</span></span>
           )}
-          <span>实际利率曲线 {rY}</span>
+          <span>{tr(lang, '实际利率曲线 ')}{rY}</span>
         </div>
       </MacroCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <MacroCard title="盈亏平衡通胀率" padding="sm">
+        <MacroCard title={tr(lang, '盈亏平衡通胀率')} padding="sm">
           <ResponsiveChartBox option={beOption} deps={[beOption]} />
         </MacroCard>
-        <MacroCard title="10Y 偏离联储2%目标" padding="sm">
+        <MacroCard title={tr(lang, '10Y 偏离联储2%目标')} padding="sm">
           <ResponsiveChartBox option={devOption} deps={[devOption]} />
           <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-            <span className="text-warn">±0.3%</span> = 锚定容忍带；<span className="text-down">±0.8%</span> = 脱锚边界（对应状态机 anchored / drifting / deanchored）。
+            <span className="text-warn">±0.3%</span>{tr(lang, ' = 锚定容忍带；')}<span className="text-down">±0.8%</span>{tr(lang, ' = 脱锚边界（对应状态机 anchored / drifting / deanchored）。')}
           </p>
         </MacroCard>
-        <MacroCard title="期限结构：5Y5Y 远期 vs 5Y-10Y 斜率" padding="sm">
+        <MacroCard title={tr(lang, '期限结构：5Y5Y 远期 vs 5Y-10Y 斜率')} padding="sm">
           <ResponsiveChartBox option={termOption} deps={[termOption]} />
           <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-            5Y5Y 远期（2×10Y−5Y）衡量 5 年后 5 年期的隐含通胀预期；斜率为正（10Y&gt;5Y）表示市场认为长端通胀更高，反之短期压力更大。
+            {tr(lang, '5Y5Y 远期（2×10Y−5Y）衡量 5 年后 5 年期的隐含通胀预期；斜率为正（10Y>5Y）表示市场认为长端通胀更高，反之短期压力更大。')}
           </p>
         </MacroCard>
-        <MacroCard title="实际利率期限结构（TIPS Real Yield）" padding="sm">
+        <MacroCard title={tr(lang, '实际利率期限结构（TIPS Real Yield）')} padding="sm">
           <ResponsiveChartBox option={ryOption} deps={[ryOption]} />
         </MacroCard>
-        <MacroCard title="预期 vs 已实现：10Y 盈亏平衡 vs CPI YoY" padding="sm">
+        <MacroCard title={tr(lang, '预期 vs 已实现：10Y 盈亏平衡 vs CPI YoY')} padding="sm">
           <ResponsiveChartBox option={gapOption} deps={[gapOption]} />
           <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-            虚线为 CPI 同比（月频填充）。柱状为"预期−实际"缺口：正值=市场预期高于现实（通胀预期溢价），负值=预期低于现实。
+            {tr(lang, '虚线为 CPI 同比（月频填充）。柱状为"预期−实际"缺口：正值=市场预期高于现实（通胀预期溢价），负值=预期低于现实。')}
           </p>
         </MacroCard>
-        <MacroCard title="10Y 偏差 252 日滚动 Z-Score" padding="sm">
+        <MacroCard title={tr(lang, '10Y 偏差 252 日滚动 Z-Score')} padding="sm">
           <ResponsiveChartBox option={zOption} deps={[zOption]} />
           <p className="mt-2 text-2xs leading-relaxed text-ink-3">
-            <span className="text-warn">±1σ</span> 常态化区间边缘，<span className="text-down">±2σ</span> 视为偏差脱轨信号。
+            <span className="text-warn">±1σ</span>{tr(lang, ' 常态化区间边缘，')}<span className="text-down">±2σ</span>{tr(lang, ' 视为偏差脱轨信号。')}
           </p>
         </MacroCard>
       </div>
 
-      <MacroCard title="偏差分档下 S&P500 前瞻表现">
+      <MacroCard title={tr(lang, '偏差分档下 S&P500 前瞻表现')}>
         {data.forwardReturns.length > 0 ? (
           <>
             <p className="mb-3 text-2xs leading-relaxed text-ink-3">
-              近 10 年 10Y 通胀预期偏差处于不同区间时，S&P500 未来 1/3/6/12 个月的平均收益率与胜率。
+              {tr(lang, '近 10 年 10Y 通胀预期偏差处于不同区间时，S&P500 未来 1/3/6/12 个月的平均收益率与胜率。')}
             </p>
             <DataTable
               columns={[
-                { key: 'devRange', header: '偏差档位', render: (r) => r.devRange },
-                { key: 'sampleSize', header: '样本数', numeric: true, render: (r) => `${r.sampleSize} 日` },
-                { key: 'avgReturn1m', header: '1M 均值', numeric: true, render: (r) => <span className={r.avgReturn1m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn1m.toFixed(2)}%</span> },
-                { key: 'avgReturn3m', header: '3M 均值', numeric: true, render: (r) => <span className={r.avgReturn3m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn3m.toFixed(2)}%</span> },
-                { key: 'avgReturn6m', header: '6M 均值', numeric: true, render: (r) => <span className={r.avgReturn6m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn6m.toFixed(2)}%</span> },
-                { key: 'avgReturn12m', header: '12M 均值', numeric: true, render: (r) => <span className={r.avgReturn12m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn12m.toFixed(2)}%</span> },
-                { key: 'winRate3m', header: '3M 胜率', numeric: true, render: (r) => <span className={r.winRate3m >= 0.5 ? 'text-up' : 'text-down'}>{(r.winRate3m * 100).toFixed(0)}%</span> },
+                { key: 'devRange', header: tr(lang, '偏差档位'), render: (r) => trApi(lang, r.devRange) },
+                { key: 'sampleSize', header: tr(lang, '样本数'), numeric: true, render: (r) => `${r.sampleSize}${tr(lang, ' 日')}` },
+                { key: 'avgReturn1m', header: tr(lang, '1M 均值'), numeric: true, render: (r) => <span className={r.avgReturn1m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn1m.toFixed(2)}%</span> },
+                { key: 'avgReturn3m', header: tr(lang, '3M 均值'), numeric: true, render: (r) => <span className={r.avgReturn3m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn3m.toFixed(2)}%</span> },
+                { key: 'avgReturn6m', header: tr(lang, '6M 均值'), numeric: true, render: (r) => <span className={r.avgReturn6m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn6m.toFixed(2)}%</span> },
+                { key: 'avgReturn12m', header: tr(lang, '12M 均值'), numeric: true, render: (r) => <span className={r.avgReturn12m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn12m.toFixed(2)}%</span> },
+                { key: 'winRate3m', header: tr(lang, '3M 胜率'), numeric: true, render: (r) => <span className={r.winRate3m >= 0.5 ? 'text-up' : 'text-down'}>{(r.winRate3m * 100).toFixed(0)}%</span> },
               ]}
               rows={data.forwardReturns.filter(r => r.sampleSize > 0)}
               rowKey={(r) => r.devRange}
             />
           </>
         ) : (
-          <p className="py-3 text-xs text-ink-3">数据同步后将自动生成前瞻统计。</p>
+          <p className="py-3 text-xs text-ink-3">{tr(lang, '数据同步后将自动生成前瞻统计。')}</p>
         )}
       </MacroCard>
 
-      <MacroCard title="历史脱锚事件（|偏差| ≥ 0.8%）" padding="sm">
+      <MacroCard title={tr(lang, '历史脱锚事件（|偏差| ≥ 0.8%）')} padding="sm">
         {data.deAnchoringEvents.length > 0 ? (
           <>
             <p className="mb-2 text-2xs leading-relaxed text-ink-3">
-              近 10 年中通胀预期偏离 2% 目标 ±0.8% 的尖峰事件，及随后股票 / 黄金表现（%）。
+              {tr(lang, '近 10 年中通胀预期偏离 2% 目标 ±0.8% 的尖峰事件，及随后股票 / 黄金表现（%）。')}
             </p>
             <ul className="space-y-1.5">
               {[...data.deAnchoringEvents].reverse().map((e, i) => (
@@ -292,13 +302,13 @@ export default function InflationAnchorDashboard() {
                     {e.z != null && <span className="ml-2 text-ink-3">Z {e.z.toFixed(2)}</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-4 num">
-                    <span className="text-ink-3">股票</span>
+                    <span className="text-ink-3">{tr(lang, '股票')}</span>
                     {[['3M', e.ret3m], ['6M', e.ret6m], ['12M', e.ret12m]].map(([label, v]) => (
                       <span key={label as string} className={(v as number) != null && (v as number) >= 0 ? 'text-up' : 'text-down'}>
                         {label} {(v as number | null) != null ? `${(v as number).toFixed(1)}%` : '--'}
                       </span>
                     ))}
-                    <span className="text-ink-3">黄金</span>
+                    <span className="text-ink-3">{tr(lang, '黄金')}</span>
                     {[['3M', e.goldRet3m], ['6M', e.goldRet6m], ['12M', e.goldRet12m]].map(([label, v]) => (
                       <span key={label as string} className={(v as number) != null && (v as number) >= 0 ? 'text-up' : 'text-down'}>
                         {label} {(v as number | null) != null ? `${(v as number).toFixed(1)}%` : '--'}
@@ -310,14 +320,14 @@ export default function InflationAnchorDashboard() {
             </ul>
           </>
         ) : (
-          <p className="py-3 text-xs text-ink-3">近 10 年尚未出现 |偏差|≥0.8% 的脱锚事件，或数据同步中。</p>
+          <p className="py-3 text-xs text-ink-3">{tr(lang, '近 10 年尚未出现 |偏差|≥0.8% 的脱锚事件，或数据同步中。')}</p>
         )}
       </MacroCard>
 
-      <MacroCard title="分析依据" padding="sm">
+      <MacroCard title={tr(lang, '分析依据')} padding="sm">
         <ul className="list-disc space-y-0.5 pl-4 text-xs leading-relaxed text-ink-2">
-          {data.signal.evidence.map((e, i) => <li key={i}>{e}</li>)}
-          {data.signal.evidence.length === 0 && <li className="text-ink-3">暂无显著信号</li>}
+          {data.signal.evidence.map((e, i) => <li key={i}>{trApi(lang, e)}</li>)}
+          {data.signal.evidence.length === 0 && <li className="text-ink-3">{tr(lang, '暂无显著信号')}</li>}
         </ul>
       </MacroCard>
     </div>

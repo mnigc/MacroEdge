@@ -1,3 +1,5 @@
+import { tr, type Lang } from '../../i18n'
+import { trApi } from '../../i18n/apiText'
 import { useEffect, useMemo, useState } from 'react'
 import type { EChartsOption } from 'echarts'
 import { LoadingSkeleton } from '../ui/LoadingSkeleton'
@@ -11,7 +13,7 @@ import { RegimeLegend } from './RegimeLegend'
 import { useChartTheme } from '../ui/theme'
 import type { BacktestSnapshot, Anomaly } from '../../lib/core'
 import {
-  REGIME_LABELS, REGIME_DIR, REGIME_DESC, type Dir,
+  REGIME_DIR, REGIME_DESC, indexLabel, regimeLabel, type Dir,
 } from '../../lib/regimeMeta'
 import { regimeSegments, buildSp500RegimeOption } from '../../lib/regimeChart'
 
@@ -53,10 +55,10 @@ const SEVERITY_LABELS: Record<string, string> = {
   low: '低',
 }
 
-function scoreFor(dir: Dir): string {
-  if (dir === 1) return '利好'
-  if (dir === -1) return '利空'
-  return '中性'
+function scoreFor(dir: Dir, lang: Lang): string {
+  if (dir === 1) return tr(lang, '利好')
+  if (dir === -1) return tr(lang, '利空')
+  return tr(lang, '中性')
 }
 
 function toneFor(dir: Dir): string {
@@ -80,34 +82,34 @@ function severityTone(severity: string): string {
 
 /* --------------------------------------------------------------------------- */
 
-function RegimeOverview({ regime, confidence, label }: { regime: string; confidence: number; label: string }) {
+function RegimeOverview({ regime, confidence, lang }: { regime: string; confidence: number; lang: Lang }) {
   const dir = REGIME_DIR[regime] ?? 0
-  const dirLabel = dir === 1 ? '偏多' : dir === -1 ? '偏空' : '中性'
+  const dirLabel = dir === 1 ? tr(lang, '偏多') : dir === -1 ? tr(lang, '偏空') : tr(lang, '中性')
   // 指针位置 = 体制方向 ± 置信度偏移（50 为中点）；
   // 直接把 confidence 当百分位画会把「置信度」误读成「风险偏好程度」
   const gaugePercent = Math.min(95, Math.max(5, 50 + dir * (confidence / 2)))
-  const desc = REGIME_DESC[regime] || REGIME_DESC.UNKNOWN
+  const desc = tr(lang, REGIME_DESC[regime] || REGIME_DESC.UNKNOWN)
 
   return (
     <MacroCard accent={accentFor(dir)} padding="lg">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-mono text-2xs uppercase tracking-wider text-ink-3">当前宏观体制</div>
-          <h2 className="mt-0.5 text-2xl font-bold text-ink">{label}（{regime}）</h2>
+          <div className="font-mono text-2xs uppercase tracking-wider text-ink-3">{tr(lang, '当前宏观体制')}</div>
+          <h2 className="mt-0.5 text-2xl font-bold text-ink">{regimeLabel(lang, regime)}{lang === 'en' ? ` (${regime})` : `（${regime}）`}</h2>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-2">{desc}</p>
         </div>
         <div className="flex flex-wrap items-baseline gap-3">
           <span className={`num text-2xl font-bold ${toneFor(dir)}`}>{dirLabel}</span>
           <span className="text-xs text-ink-3">
-            置信度 <span className="num">{confidence}%</span>
+            {tr(lang, '置信度 ')}<span className="num">{confidence}%</span>
           </span>
         </div>
       </div>
 
       <div className="mt-4">
         <div className="mb-1 flex justify-between text-2xs uppercase tracking-wider text-ink-3">
-          <span>防守</span>
-          <span>风险偏好</span>
+          <span>{tr(lang, '防守')}</span>
+          <span>{tr(lang, '风险偏好')}</span>
         </div>
         <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-gradient-to-r from-down via-ink-3 to-up opacity-60">
           <span className="absolute inset-y-0 left-1/2 w-px bg-bg/70" aria-hidden="true" />
@@ -124,15 +126,15 @@ function RegimeOverview({ regime, confidence, label }: { regime: string; confide
   )
 }
 
-function SignalCard({ signal }: { signal: RegimeSignal }) {
+function SignalCard({ signal, lang }: { signal: RegimeSignal; lang: Lang }) {
   const dir: Dir = signal.score
-  const dirLabel = scoreFor(dir)
+  const dirLabel = scoreFor(dir, lang)
 
   return (
     <div className="rounded-md border border-line bg-surface p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-mono text-2xs uppercase tracking-wider text-ink-3">{signal.name}</div>
+          <div className="font-mono text-2xs uppercase tracking-wider text-ink-3">{trApi(lang, signal.name)}</div>
           <div className={`mt-0.5 num text-lg font-semibold ${toneFor(dir)}`}>{signal.value}</div>
         </div>
         <div className="flex items-center gap-2">
@@ -152,7 +154,7 @@ function SignalCard({ signal }: { signal: RegimeSignal }) {
         </div>
       </div>
       {signal.detail && (
-        <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{signal.detail}</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{trApi(lang, signal.detail)}</p>
       )}
     </div>
   )
@@ -160,7 +162,7 @@ function SignalCard({ signal }: { signal: RegimeSignal }) {
 
 /* --------------------------------------------------------------------------- */
 
-export function RegimeDetailDashboard() {
+export function RegimeDetailDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const [regime, setRegime] = useState<RegimeData | null>(null)
   const [indexSummaries, setIndexSummaries] = useState<{ symbol: string; nameZh: string; rows: BacktestSummary[] }[]>([])
   const [snapshots, setSnapshots] = useState<BacktestSnapshot[] | null>(null)
@@ -184,12 +186,12 @@ export function RegimeDetailDashboard() {
         if (regimeResult?.success && regimeResult.data) {
           setRegime(regimeResult.data)
         } else {
-          setError(regimeResult?.error || '加载体制数据失败')
+          setError(regimeResult?.error || tr(lang, '加载体制数据失败'))
         }
       })
       .catch((e: any) => {
         if (!alive) return
-        setError(e.message || '加载体制数据失败')
+        setError(e.message || tr(lang, '加载体制数据失败'))
       })
       .finally(() => {
         if (alive) setLoading(false)
@@ -237,7 +239,7 @@ export function RegimeDetailDashboard() {
 
   const sp500Option = useMemo<EChartsOption | null>(() => {
     const override = currentSeries
-      ? { name: currentSeries.nameZh, data: currentSeries.data }
+      ? { name: indexLabel(lang, currentSeries.symbol, currentSeries.nameZh), data: currentSeries.data }
       : null
     return buildSp500RegimeOption(t, snapshots, segments, override)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,25 +247,25 @@ export function RegimeDetailDashboard() {
 
   if (loading) return <LoadingSkeleton type="chart" />
   if (error) return <ErrorState message={error} onRetry={load} />
-  if (!regime) return <EmptyState title="暂无数据" description="宏观体制数据同步后将在此展示。" />
+  if (!regime) return <EmptyState title={tr(lang, '暂无数据')} description={tr(lang, '宏观体制数据同步后将在此展示。')} />
 
   return (
     <div className="flex flex-col gap-4">
       <RegimeOverview
         regime={regime.regime}
         confidence={regime.confidence}
-        label={regime.label}
+        lang={lang}
       />
 
       <div className="flex flex-wrap gap-2">
-        <StatTile label="更新日期" value={regime.updatedAt} accent="blue" />
-        <StatTile label="信号数" value={`${signalsCount} / ${signals.length}`} accent="cyan" />
-        <StatTile label="置信度" value={`${regime.confidence}%`} accent={regime.confidence > 60 ? 'green' : 'gold'} />
+        <StatTile label={tr(lang, '更新日期')} value={regime.updatedAt} accent="blue" />
+        <StatTile label={tr(lang, '信号数')} value={`${signalsCount} / ${signals.length}`} accent="cyan" />
+        <StatTile label={tr(lang, '置信度')} value={`${regime.confidence}%`} accent={regime.confidence > 60 ? 'green' : 'gold'} />
       </div>
 
       {sp500Option && (
         <MacroCard
-          title={`${currentSeries?.nameZh ?? 'S&P500'}走势与宏观体制`}
+          title={`${indexLabel(lang, currentSeries?.symbol ?? '^GSPC', currentSeries?.nameZh)}${tr(lang, '走势与宏观体制')}`}
           padding="sm"
           badge={
             indexSeries.length > 0 ? (
@@ -279,7 +281,7 @@ export function RegimeDetailDashboard() {
                         : 'border-line bg-surface-2 text-ink-3 hover:text-ink-2'
                     }`}
                   >
-                    {idx.nameZh.replace('指数', '')}
+                    {indexLabel(lang, idx.symbol, idx.nameZh)}
                   </button>
                 ))}
               </div>
@@ -287,14 +289,14 @@ export function RegimeDetailDashboard() {
           }
         >
           <ResponsiveChartBox option={sp500Option} deps={[sp500Option]} />
-          <RegimeLegend />
+          <RegimeLegend lang={lang} />
         </MacroCard>
       )}
 
       {anomalies && (
         <div id="anomalies" className="scroll-mt-20">
           <MacroCard
-            title={`风险异常告警${anomalies.length > 0 ? `（${anomalies.length} 项）` : ''}`}
+            title={`${tr(lang, '风险异常告警')}${anomalies.length > 0 ? (lang === 'en' ? ` (${anomalies.length}${tr(lang, ' 项')})` : `（${anomalies.length} 项）`) : ''}`}
             accent={anomalies.filter((a) => a.severity === 'high' || a.severity === 'critical').length > 0 ? 'red' : 'none'}
             padding="md"
           >
@@ -314,45 +316,45 @@ export function RegimeDetailDashboard() {
                             : 'bg-surface-3 text-ink-3'
                       }`}
                     >
-                      {SEVERITY_LABELS[a.severity] || a.severity}
+                      {tr(lang, SEVERITY_LABELS[a.severity] || a.severity)}
                     </span>
                     <div className="min-w-0">
-                      <div className={`font-semibold ${severityTone(a.severity)}`}>{a.title}</div>
-                      <div className="mt-0.5 text-ink-3">{a.description}</div>
+                      <div className={`font-semibold ${severityTone(a.severity)}`}>{trApi(lang, a.title)}</div>
+                      <div className="mt-0.5 text-ink-3">{trApi(lang, a.description)}</div>
                     </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="py-1 text-xs text-ink-3">当前无风险异常告警，宏观体系压力信号平稳。</p>
+              <p className="py-1 text-xs text-ink-3">{tr(lang, '当前无风险异常告警，宏观体系压力信号平稳。')}</p>
             )}
           </MacroCard>
         </div>
       )}
 
-      <MacroCard title="各指标信号详解" padding="md">
+      <MacroCard title={tr(lang, '各指标信号详解')} padding="md">
         <p className="mb-3 text-xs leading-relaxed text-ink-3">
-          以下为构成当前宏观体制判定的各经济指标最新状态及评分。
+          {tr(lang, '以下为构成当前宏观体制判定的各经济指标最新状态及评分。')}
         </p>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {signals.map((s, i) => (
-            <SignalCard key={i} signal={s} />
+            <SignalCard key={i} signal={s} lang={lang} />
           ))}
         </div>
       </MacroCard>
 
-      <MacroCard title="体制判定逻辑" padding="md">
+      <MacroCard title={tr(lang, '体制判定逻辑')} padding="md">
         <p className="mb-3 text-xs leading-relaxed text-ink-3">
-          宏观体制通过以下决策树判定：增长（CFNAI）、通胀（CPI）、压力（VIX/BBB）、曲线斜率（10Y-2Y）的组合决定当前所处体制。
+          {tr(lang, '宏观体制通过以下决策树判定：增长（CFNAI）、通胀（CPI）、压力（VIX/BBB）、曲线斜率（10Y-2Y）的组合决定当前所处体制。')}
         </p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            { regime: 'GOLDILOCKS', cond: '增长OK + 无通胀 + 无压力 + 曲线正常' },
-            { regime: 'RISK_ON', cond: '增长OK + 无通胀 + 有压力' },
-            { regime: 'OVERHEAT', cond: '增长OK + 有通胀 + 无压力' },
-            { regime: 'STAGFLATION', cond: '增长OK + 有通胀 + 有压力 或 无增长 + 有通胀 + 有压力' },
-            { regime: 'RISK_OFF', cond: '无增长 + 无通胀 + 有压力' },
-            { regime: 'RECOVERY', cond: 'CFNAI中性 + 利率正常 + 无压力' },
+            { regime: 'GOLDILOCKS', cond: tr(lang, '增长OK + 无通胀 + 无压力 + 曲线正常') },
+            { regime: 'RISK_ON', cond: tr(lang, '增长OK + 无通胀 + 有压力') },
+            { regime: 'OVERHEAT', cond: tr(lang, '增长OK + 有通胀 + 无压力') },
+            { regime: 'STAGFLATION', cond: tr(lang, '增长OK + 有通胀 + 有压力 或 无增长 + 有通胀 + 有压力') },
+            { regime: 'RISK_OFF', cond: tr(lang, '无增长 + 无通胀 + 有压力') },
+            { regime: 'RECOVERY', cond: tr(lang, 'CFNAI中性 + 利率正常 + 无压力') },
           ].map((item) => (
             <div
               key={item.regime}
@@ -362,7 +364,7 @@ export function RegimeDetailDashboard() {
                   : 'border-line bg-surface-2 text-ink-2'
               }`}
             >
-              <div className="font-semibold">{REGIME_LABELS[item.regime]}</div>
+              <div className="font-semibold">{regimeLabel(lang, item.regime)}</div>
               <div className="mt-0.5 text-2xs text-ink-3">{item.cond}</div>
             </div>
           ))}
@@ -370,7 +372,7 @@ export function RegimeDetailDashboard() {
       </MacroCard>
 
       <MacroCard
-        title="宏观体制回测：各体制下股票指数前瞻表现"
+        title={tr(lang, '宏观体制回测：各体制下股票指数前瞻表现')}
         badge={
           indexSummaries.length > 0 ? (
             <div className="flex flex-wrap gap-1">
@@ -385,7 +387,7 @@ export function RegimeDetailDashboard() {
                       : 'border-line bg-surface-2 text-ink-3 hover:text-ink-2'
                   }`}
                 >
-                  {idx.nameZh.replace('指数', '')}
+                  {indexLabel(lang, idx.symbol, idx.nameZh)}
                 </button>
               ))}
             </div>
@@ -395,14 +397,14 @@ export function RegimeDetailDashboard() {
         {currentSummaryRows && currentSummaryRows.length > 0 ? (
           <>
             <p className="mb-3 text-2xs leading-relaxed text-ink-3">
-              历史上各宏观体制出现后，{currentSummary?.nameZh?.replace('指数', '') ?? 'S&P500'} 在 1/3/6/12 个月后的平均收益率和胜率。
+              {tr(lang, '历史上各宏观体制出现后，')}{indexLabel(lang, currentSummary?.symbol ?? '^GSPC', currentSummary?.nameZh)}{tr(lang, ' 在 1/3/6/12 个月后的平均收益率和胜率。')}
             </p>
             <DataTable
               columns={[
-                { key: 'label', header: '宏观体制', render: (r) => r.label },
-                { key: 'count', header: '样本数', numeric: true, render: (r) => `${r.count} 月` },
+                { key: 'label', header: tr(lang, '宏观体制'), render: (r) => regimeLabel(lang, r.regime) },
+                { key: 'count', header: tr(lang, '样本数'), numeric: true, render: (r) => `${r.count}${tr(lang, ' 月')}` },
                 {
-                  key: 'avgReturn1m', header: '1M 收益', numeric: true,
+                  key: 'avgReturn1m', header: tr(lang, '1M 收益'), numeric: true,
                   render: (r) => (
                     <span className={r.avgReturn1m >= 0 ? 'text-up' : 'text-down'}>
                       {(r.avgReturn1m * 100).toFixed(2)}%
@@ -410,7 +412,7 @@ export function RegimeDetailDashboard() {
                   ),
                 },
                 {
-                  key: 'avgReturn3m', header: '3M 收益', numeric: true,
+                  key: 'avgReturn3m', header: tr(lang, '3M 收益'), numeric: true,
                   render: (r) => (
                     <span className={r.avgReturn3m >= 0 ? 'text-up' : 'text-down'}>
                       {(r.avgReturn3m * 100).toFixed(2)}%
@@ -418,7 +420,7 @@ export function RegimeDetailDashboard() {
                   ),
                 },
                 {
-                  key: 'avgReturn6m', header: '6M 收益', numeric: true,
+                  key: 'avgReturn6m', header: tr(lang, '6M 收益'), numeric: true,
                   render: (r) => (
                     <span className={r.avgReturn6m >= 0 ? 'text-up' : 'text-down'}>
                       {(r.avgReturn6m * 100).toFixed(2)}%
@@ -426,7 +428,7 @@ export function RegimeDetailDashboard() {
                   ),
                 },
                 {
-                  key: 'avgReturn12m', header: '12M 收益', numeric: true,
+                  key: 'avgReturn12m', header: tr(lang, '12M 收益'), numeric: true,
                   render: (r) => (
                     <span className={r.avgReturn12m >= 0 ? 'text-up' : 'text-down'}>
                       {(r.avgReturn12m * 100).toFixed(2)}%
@@ -434,7 +436,7 @@ export function RegimeDetailDashboard() {
                   ),
                 },
                 {
-                  key: 'winRate3m', header: '3M 胜率', numeric: true,
+                  key: 'winRate3m', header: tr(lang, '3M 胜率'), numeric: true,
                   render: (r) => (
                     <span className={r.winRate3m >= 0.5 ? 'text-up' : 'text-down'}>
                       {(r.winRate3m * 100).toFixed(1)}%
@@ -448,13 +450,13 @@ export function RegimeDetailDashboard() {
           </>
         ) : (
           <p className="py-3 text-xs text-ink-3">
-            {currentSummary?.nameZh ?? '股票指数'} 暂无回测数据，请运行 regime 回测同步脚本后重试。
+            {indexLabel(lang, currentSummary?.symbol ?? '^GSPC', currentSummary?.nameZh)}{tr(lang, ' 暂无回测数据，请运行 regime 回测同步脚本后重试。')}
           </p>
         )}
       </MacroCard>
 
       <p className="text-xs leading-relaxed text-ink-3">
-        宏观体制研判基于 FRED 经济数据实时计算，综合增长、通胀、波动率、信用利差、收益率曲线等维度。所有结论仅供研究参考，不构成投资建议。
+        {tr(lang, '宏观体制研判基于 FRED 经济数据实时计算，综合增长、通胀、波动率、信用利差、收益率曲线等维度。所有结论仅供研究参考，不构成投资建议。')}
       </p>
     </div>
   )

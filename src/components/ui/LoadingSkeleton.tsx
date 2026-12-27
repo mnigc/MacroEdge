@@ -1,8 +1,11 @@
+import { tr, type Lang } from '../../i18n'
+
 interface Props {
   rows?: number
   type?: 'card' | 'table' | 'chart' | 'number'
   height?: number
   label?: string
+  lang?: Lang
 }
 
 /** 确定性宽度序列 —— 不能用 Math.random()：
@@ -13,8 +16,10 @@ export function LoadingSkeleton({
   rows = 3,
   type = 'card',
   height,
-  label = '加载中',
+  label,
+  lang = 'zh',
 }: Props) {
+  const ariaLabel = label ?? tr(lang, '加载中')
   const skeleton = (w: string, h: number, extra = '', key?: string | number) => (
     <div
       key={key}
@@ -25,7 +30,7 @@ export function LoadingSkeleton({
 
   return (
     <div role="status" aria-busy="true" aria-live="polite">
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{ariaLabel}</span>
 
       {type === 'chart' && (
         <div

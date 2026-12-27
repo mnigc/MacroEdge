@@ -1,0 +1,82 @@
+---
+export const prerender = true
+
+import Layout from '../../../layouts/Layout.astro'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import IndicatorGuide from '../../../components/ui/IndicatorGuide.astro'
+import MacroConsensusDashboard from '../../../components/analysis/MacroConsensusDashboard'
+import { EN_PAGE_SEO } from '../../../i18n/enPageSeo'
+import { PAGE_NAV } from '../../../i18n/pageNav'
+
+const seo = EN_PAGE_SEO['/analysis/macro-consensus']
+const breadcrumb = [
+  { label: 'Home', href: '/en' },
+  { label: 'Analysis', href: '/en/analysis' },
+  { label: 'Macro Consensus' },
+]
+const relatedSearches = PAGE_NAV['/analysis/macro-consensus'].relatedSearches
+---
+
+<Layout
+  title={seo.title}
+  description={seo.description}
+  canonical="/analysis/macro-consensus"
+  jsonLd={seo.jsonLd}
+  breadcrumb={breadcrumb}
+  relatedSearches={relatedSearches}
+  lang="en"
+>
+  <div class="animate-enter">
+    <PageHeader
+      title="Macro Consensus Score"
+      subtitle="Process layer · five-signal z-scores and weights (conclusion on the Signal Board)"
+    />
+    <IndicatorGuide lang="en">
+      <p slot="summary">
+        <strong class="text-ink">Allocation guide:</strong> this page explains how the composite
+        score is constructed; for the actionable allocation tilt see the
+        <a href="/en/signal-board" class="text-accent hover:underline">Macro Signal Board</a>.
+        Scoring: &gt; 70 → most signals favour risk assets (equities / credit / commodities);
+        &lt; 30 → favour defensive allocation (Treasuries / gold / cash); 30–70 → signals diverge,
+        stay light and wait for confirmation. Watch for extreme z-scores in any single dimension,
+        as one-sided extremes can precede reversals.
+      </p>
+      <p class="my-1.5">
+        <strong class="text-ink">Macro consensus</strong> assesses whether macro signals across
+        multiple dimensions point in the same direction. Aligned signals give trends higher
+        reliability; divergent signals mean direction is unclear and confirmation is needed.
+      </p>
+      <ul class="my-1.5 list-disc space-y-1 pl-5">
+        <li>
+          <strong class="text-ink">Liquidity signal (Fed balance sheet)</strong> — balance-sheet
+          expansion = liquidity injection (bullish), contraction = liquidity drain (bearish).
+          The z-score measures deviation from the historical mean.
+        </li>
+        <li>
+          <strong class="text-ink">Fear signal (VIX)</strong> — below 15 extreme greed, 15–25
+          normal, above 30 fear. Z-score &gt; 2 = extreme fear.
+        </li>
+        <li>
+          <strong class="text-ink">Rates signal (10Y−2Y spread)</strong> — narrowing/inversion =
+          recession expectations, steepening = recovery expectations. Direction matters more than
+          the absolute level.
+        </li>
+        <li>
+          <strong class="text-ink">Inflation signal (breakeven inflation)</strong> — above target
+          = inflation pressure, below target = deflation risk. Changes in expectations drive
+          asset reallocation.
+        </li>
+        <li>
+          <strong class="text-ink">Credit signal (BBB + HY spreads)</strong> — widening = credit
+          tightening, narrowing = credit easing. Credit markets lead the real economy by 3–6 months.
+        </li>
+        <li>
+          <strong class="text-ink">Composite score (0–100)</strong> — weighted average of the
+          signals. Above 70 = most signals bullish, below 30 = most bearish, 30–70 = divergence.
+        </li>
+      </ul>
+    </IndicatorGuide>
+
+    <MacroConsensusDashboard lang="en" client:visible />
+  </div>
+</Layout>
