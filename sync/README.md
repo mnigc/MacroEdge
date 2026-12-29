@@ -7,7 +7,8 @@
 sync/
 ├── indicators.py            # 指标注册表 + 同步引擎（FRED）
 ├── sync_base.py             # 静态 JSON 存储层（原子写入、按日期增量合并、manifest 生成）
-│                            #   + 只读兼容游标（预计算脚本复用原有取数代码）+ upsert_analysis_result()
+│                            #   + 直接读取函数（load_indicator_points / load_asset_points / load_regime_points）
+│                            #   + upsert_analysis_result()
 ├── analysis.py              # 统计/相关性/事件研究纯函数（预计算脚本共用）
 ├── run_sync.py              # 统一调度入口（任务清单/顺序的单一事实来源：TASKS / TASK_ORDER）
 ├── # ── 取数层 ──
@@ -48,7 +49,7 @@ sync/
 | `regime` | 宏观体制 / 风险异常 | CPI、DGS10、DGS2、CFNAI、FEDFUNDS、DFII10、T10YIE、BBB 信用利差、VIXCLS | FRED |
 | `macro_analysis` | 宏观分析交叉数据 | 收益率曲线 / 通胀预期 / 信用利差等 22 个指标 | FRED |
 | `nowcast` | Nowcast | 亚特兰大 GDPNow / 圣路易斯联储 ENI | FRED |
-| `regime_backtest` | 宏观体制回测 | 体制快照 + 多指数×体制回测矩阵 | 读库计算 |
+| `regime_backtest` | 宏观体制回测 | 体制快照 + 多指数×体制回测矩阵 | 读静态 JSON 计算 |
 
 **预计算层**（读上面的静态 JSON，算完写 `analysis/<ENDPOINT_SAFE>.json`）：
 
@@ -66,8 +67,8 @@ sync/
 
 ### 1.1 执行顺序：预计算必须在取数之后
 
-`analysis_*` 任务读的是取数层写好的库表，**顺序颠倒会用到上一轮数据（恒定滞后一天），
-空库首次运行则必然全部失败**。`run_sync.py` 用 `TASK_ORDER` 显式定义顺序，
+`analysis_*` 任务读的是取数层写好的静态 JSON（`series/` / `assets/` / `tables/regime_snapshots.json`），**顺序颠倒会用到上一轮数据（恒定滞后一天），
+空数据首次运行则必然全部失败**。`run_sync.py` 用 `TASK_ORDER` 显式定义顺序，
 `--group` / `--all` 均按此执行（早期版本用 `sorted()` 按 key 字母序，恰好把 7 个
 `analysis_*` 排到最前，是个已修复的 bug）。
 

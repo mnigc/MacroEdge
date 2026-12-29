@@ -8,6 +8,8 @@
 
 数值字段统一 round(value, 4) 处理后输出（对应原 TS 的 .toFixed(4)）。
 """
+from bisect import bisect_right
+from datetime import datetime as _dt
 from math import log as _ln, sqrt, isfinite
 
 
@@ -114,6 +116,57 @@ def rolling_corr(a, b, window):
     return out
 
 
+# ── 非重叠抽样 / 价格查找 ──
+def _days_between(a, b):
+    return (_dt.strptime(str(b)[:10], "%Y-%m-%d") - _dt.strptime(str(a)[:10], "%Y-%m-%d")).days
+
+
+def select_non_overlapping(points, gap_days, date_key="date"):
+    """按日期升序做非重叠抽样：相邻选中点的间隔至少 gap_days 天。
+
+    前瞻收益在重叠窗口下样本高度自相关，n 会被严重高估；按持有期做间隔抽样
+    可得到近似独立的样本。
+    """
+    out = []
+    last = None
+    for p in sorted(points, key=lambda x: str(x[date_key])[:10]):
+        d = str(p[date_key])[:10]
+        if last is not None and _days_between(last, d) < gap_days:
+            continue
+        out.append(p)
+        last = d
+    return out
+
+
+def price_on_or_before(sorted_dates, price_map, date):
+    """返回 <= date 的最近交易日价格；无则 None。"""
+    i = bisect_right(sorted_dates, str(date)[:10]) - 1
+    if i < 0:
+        return None
+    return price_map.get(sorted_dates[i])
+
+
+def price_on_or_after(sorted_dates, price_map, date):
+    """返回 >= date 的最近交易日价格；无则 None。"""
+    i = bisect_right(sorted_dates, str(date)[:10])
+    if i >= len(sorted_dates):
+        return None
+    return price_map.get(sorted_dates[i])
+
+
+def forward_return(sorted_dates, price_map, base_date, days):
+    """以 base_date 当日或之前最近交易日为基准，取 >= base_date+days 的首个交易日收益（%）。"""
+    from datetime import timedelta as _td
+    base = price_on_or_before(sorted_dates, price_map, base_date)
+    if base is None or base <= 0:
+        return None
+    target = (_dt.strptime(str(base_date)[:10], "%Y-%m-%d") + _td(days=days)).strftime("%Y-%m-%d")
+    fwd = price_on_or_after(sorted_dates, price_map, target)
+    if fwd is None or fwd <= 0:
+        return None
+    return (fwd / base - 1) * 100
+
+
 # ── 事件研究 ──
 def _forward_returns(price_dates, price_map, base_date, horizons):
     """以 base_date 之前最近一个交易日为基准，计算 N 个交易日后收益率（小数，+round 4）"""
@@ -165,9 +218,10 @@ def event_study(prices, event_dates, horizons):
             if e["rets"].get(str(h)) is not None and isfinite(e["rets"][str(h)])
         ]
         if not vals:
+            # 空桶返回 null 而不是 0：0 会被读成「平均收益 0%、胜率 0%」的真实统计结果
             horizons_out[str(h)] = {
-                "n": 0, "mean": 0, "median": 0, "winRate": 0,
-                "p25": 0, "p75": 0, "best": 0, "worst": 0,
+                "n": 0, "mean": None, "median": None, "winRate": None,
+                "p25": None, "p75": None, "best": None, "worst": None,
             }
             continue
         sorted_vals = sorted(vals)

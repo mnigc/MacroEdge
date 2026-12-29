@@ -362,11 +362,15 @@ function SourceStatusBar({
 /* --------------------------------------------------------------------------- */
 
 function computeAggregate(rows: SignalInput[], lang: Lang = 'zh'): Aggregate {
-  const active = rows.filter((r) => !r.pending && !r.error && r.direction !== 0)
-  const totalW = active.reduce((s, r) => s + r.confidence, 0)
+  // 等权聚合：每个参与信号只贡献方向（-1/0/1），置信度仅用于展示，
+  // 不再作为权重（避免某模块因硬编码置信度获得额外投票权）。
+  const active = rows.filter(
+    (r) => !r.pending && !r.error && r.direction !== 0 && Number.isFinite(r.confidence),
+  )
+  const totalW = active.length
   const score =
     totalW > 0
-      ? (active.reduce((s, r) => s + r.direction * r.confidence, 0) / totalW) * 100
+      ? (active.reduce((s, r) => s + r.direction, 0) / totalW) * 100
       : 0
   const sN = Math.round(score)
   const label =
@@ -427,7 +431,7 @@ const TILT_TONE: Record<Tilt, string> = { over: 'text-up', neutral: 'text-ink-2'
  */
 function computeAllocation(rows: SignalInput[], agg: Aggregate, lang: Lang = 'zh'): AllocItem[] {
   const usable = rows.filter((r) => !r.pending && !r.error && r.direction !== 0)
-  const signed = (ids: string[], sign = 1, weight = (r: SignalInput) => r.confidence) => {
+  const signed = (ids: string[], sign = 1, weight = (_r: SignalInput) => 1) => {
     let num = 0
     let den = 0
     for (const r of usable) {
@@ -447,7 +451,7 @@ function computeAllocation(rows: SignalInput[], agg: Aggregate, lang: Lang = 'zh
   const eqV = agg.count > 0 ? agg.score / 100 : null
   // 黄金：自身定价信号 + 流动性传导（扩表利多黄金）
   const goldRaw = signed(['gold'], 1)
-  const goldLiq = signed(['liquidity'], 1, (r) => r.confidence * 0.5)
+  const goldLiq = signed(['liquidity'], 1, () => 0.5)
   const goldV = goldRaw != null && goldLiq != null ? (goldRaw + goldLiq) / 2 : goldRaw ?? goldLiq
   // 国债等防守债券：信用/风险信号走避险方向（risk_off → 利多债券 = 取反）
   const bondV = signed(['credit-stress', 'yield-curve', 'anomalies'], -1)
@@ -459,8 +463,8 @@ function computeAllocation(rows: SignalInput[], agg: Aggregate, lang: Lang = 'zh
       asset: tr(lang, '股票 / 风险资产'),
       tilt: classify(eqV),
       basis: lang === 'en'
-        ? `Composite score · ${agg.count} signals weighted → ${agg.label}`
-        : `综合评分 ${agg.count} 路信号加权 → ${agg.label}`,
+        ? `Equal-weighted composite · ${agg.count} signals → ${agg.label}`
+        : `等权综合评分 ${agg.count} 路信号 → ${agg.label}`,
     },
     {
       asset: tr(lang, '黄金'),
@@ -843,7 +847,7 @@ export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
           <div className="mt-4 border-t border-line pt-3">
             <div className="mb-2 flex items-baseline justify-between">
               <span className="font-mono text-2xs uppercase tracking-wider text-ink-3">{tr(lang, '配置倾向')}</span>
-              <span className="text-2xs text-ink-3">{tr(lang, '由参与信号方向加权推导 · 研究参考')}</span>
+              <span className="text-2xs text-ink-3">{tr(lang, '由参与信号方向等权推导 · 研究参考')}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               {alloc.map((a) => (
@@ -983,7 +987,7 @@ export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
       </div>
 
       <p className="text-xs leading-relaxed text-ink-3">
-        {tr(lang, '组合信号板为多模块信号加权研究工具：权重 = 各信号置信度（黄金定价残差、宏观体制、风险异常、宏观共识、收益率曲线、通胀锚定、跨资产相关性、信用压力、全球流动性）。所有结论均附证据链，仅供研究参考，不构成投资建议。')}
+        {tr(lang, '组合信号板为多模块信号等权研究工具：每个参与信号只按方向（多/空/中性）等权投票，置信度仅作展示、不作为权重（黄金定价残差、宏观体制、风险异常、宏观共识、收益率曲线、通胀锚定、跨资产相关性、信用压力、全球流动性）。所有结论均附证据链，仅供研究参考，不构成投资建议。')}
       </p>
     </div>
   )

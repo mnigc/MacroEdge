@@ -325,107 +325,41 @@ def load_analysis_result(endpoint):
     return read_json("analysis/%s.json" % safe_endpoint(endpoint))
 
 
-# ============== 只读兼容游标（供预计算脚本复用原有取数函数，零 SQL 引擎）==============
-# 预计算脚本只使用下面 4 类固定取数模板；用白名单正则映射到静态文件读取，
-# 未匹配立即抛错，避免悄悄读错数据。返回值字段名与原 SQL 列别名保持一致。
-_IND_RE = re.compile(
-    r"SELECT\s+d\.period_date,\s+d\.value\s+FROM\s+indicator_data\s+d\s+"
-    r"JOIN\s+indicators\s+i\s+ON\s+i\.id\s*=\s*d\.indicator_id\s+WHERE\s+"
-    r"i\.code\s*=\s*(?P<code>%s|'[^']+')\s+AND\s+i\.region\s*=\s*(?P<region>%s|'[^']+')\s+"
-    r"(?P<since>AND\s+d\.period_date\s*>=\s*%s\s+)?AND\s+d\.value\s+IS\s+NOT\s+NULL\s+"
-    r"ORDER\s+BY\s+d\.period_date\s+(?P<order>ASC|DESC)\s*"
-    r"(?P<limit>LIMIT\s+(?:%s|\d+))?",
-    re.I | re.S,
-)
-_ASSET_RE = re.compile(
-    r"SELECT\s+p\.trade_date,\s+p\.close_price\s+FROM\s+asset_prices\s+p\s+"
-    r"JOIN\s+assets\s+a\s+ON\s+a\.id\s*=\s*p\.asset_id\s+WHERE\s+a\.symbol\s*=\s*%s\s+"
-    r"AND\s+p\.close_price\s+IS\s+NOT\s+NULL\s+ORDER\s+BY\s+p\.trade_date\s+"
-    r"(?P<order>ASC|DESC)\s*(?P<limit>LIMIT\s+(?:%s|\d+))?",
-    re.I | re.S,
-)
-_GOLD_RE = re.compile(r"SELECT\s+DISTINCT\s+ON\s+\(price_date\)\s+price_date,\s+close_price\s+FROM\s+gold_price_history", re.I | re.S)
-_REGIME_RE = re.compile(r"SELECT\s+snapshot_date,\s+regime\s+FROM\s+regime_snapshots\s+ORDER\s+BY\s+snapshot_date\s+DESC\s+LIMIT\s+(?:%s|\d+)", re.I | re.S)
+# ============== 直接读取函数（供预计算脚本使用，不再解析 SQL） ==============
+def load_indicator_points(code, limit=None, since=None):
+    """返回升序 [{date, value}]；limit 表示取最新 N 条。"""
+    rows = load_series(code, since=since, limit=None, asc=True)
+    rows = [r for r in rows if r.get("value") is not None]
+    if limit is not None and limit > 0:
+        rows = rows[-limit:]
+    return rows
 
 
-def _literal_or_param(token, params, pos):
-    if token == "%s":
-        return params[pos], pos + 1
-    return token.strip("'"), pos
+def load_asset_points(symbol, limit=None, since=None):
+    """返回升序 [{date, close}]；limit 表示取最新 N 条。"""
+    rows = load_asset_prices(symbol, since=since, limit=None, asc=True)
+    rows = [r for r in rows if r.get("close") is not None]
+    if limit is not None and limit > 0:
+        rows = rows[-limit:]
+    return rows
 
 
-def _take_limit(limit_clause, params, pos):
-    if not limit_clause:
-        return None, pos
-    m = re.search(r"(?:%s|(\d+))\s*$", limit_clause)
-    if m.group(1) is not None:
-        return int(m.group(1)), pos
-    return int(params[pos]), pos + 1
+def load_regime_points(limit=None):
+    """返回升序 [{date, regime}]（regime_snapshots 表）。"""
+    rows = load_table("regime_snapshots")
+    if limit is not None and limit > 0:
+        rows = rows[-limit:]
+    return [{"date": str(r["date"])[:10], "regime": r["regime"]} for r in rows]
 
 
-class _FileCursor:
-    def __init__(self):
-        self._rows = []
+class _NullConn:
+    """占位连接：预计算脚本保留 `with get_conn() as conn:` 结构，但已不再执行 SQL。"""
 
     def __enter__(self):
         return self
 
     def __exit__(self, *args):
         return False
-
-    def execute(self, sql, params=()):
-        sql = re.sub(r"^\s*--[^\n]*\n", "", sql or "").strip()
-        params = list(params or ())
-        m = _IND_RE.search(sql)
-        if m:
-            code, pos = _literal_or_param(m.group("code"), params, 0)
-            region, pos = _literal_or_param(m.group("region"), params, pos)
-            since = None
-            if m.group("since"):
-                since, pos = params[pos], pos + 1
-            limit, pos = _take_limit(m.group("limit"), params, pos)
-            asc = m.group("order").upper() == "ASC"
-            rows = load_series(code, since=since, limit=limit, asc=asc)
-            self._rows = [{"period_date": r["date"], "value": r["value"]} for r in rows]
-            return self
-        m = _ASSET_RE.search(sql)
-        if m:
-            symbol, pos = params[0], 1
-            limit, pos = _take_limit(m.group("limit"), params, pos)
-            asc = m.group("order").upper() == "ASC"
-            rows = load_asset_prices(symbol, limit=limit, asc=asc)
-            self._rows = [{"trade_date": r["date"], "close_price": r["close"]} for r in rows]
-            return self
-        if _GOLD_RE.search(sql):
-            rows = load_gold_daily(priority=True)
-            self._rows = [{"price_date": r["date"], "close_price": r["value"]} for r in rows]
-            return self
-        if _REGIME_RE.search(sql):
-            limit, _ = _take_limit("LIMIT %s", params, 0)
-            rows = load_table("regime_snapshots")[-limit:] if limit else load_table("regime_snapshots")
-            self._rows = [{"snapshot_date": r["date"], "regime": r["regime"]} for r in reversed(rows)]
-            return self
-        raise RuntimeError("不支持的静态取数模板: %s" % " ".join(sql.split())[:180])
-
-    def fetchall(self):
-        return list(self._rows)
-
-    def fetchone(self):
-        return self._rows[0] if self._rows else None
-
-    def close(self):
-        pass
-
-
-class _FileConn:
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
-    def cursor(self):
-        return _FileCursor()
 
     def commit(self):
         pass
@@ -438,12 +372,15 @@ class _FileConn:
 
 
 def get_conn():
-    """返回只读静态文件游标上下文，供预计算脚本复用原有取数代码。"""
-    return _FileConn()
+    return _NullConn()
 
 
-def write_manifest():
-    """生成 manifest.json：部署产物清单 + 最新同步状态。"""
+def write_manifest(run_status=None):
+    """生成 manifest.json：部署产物清单 + 最近一次任务组运行状态 + 最近一次任务状态。
+
+    latestSyncStatus 取最近一次 run_sync（--group / --all）的汇总状态，避免单个任务手动重跑
+    成功后把此前 partial/failed 的运行状态覆盖成 success。
+    """
     files = []
     for root, _, names in os.walk(DATA_DIR):
         for name in sorted(names):
@@ -455,11 +392,17 @@ def write_manifest():
                 continue
             files.append({"path": rel, "bytes": os.path.getsize(full)})
     files.sort(key=lambda x: x["path"])
-    logs = get_sync_logs(5)
+    logs = get_sync_logs(50)
+    latest_task = logs[0] if logs else None
+    latest_run = next((r for r in logs if r.get("syncType") == "run_sync"), None)
     manifest = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "latestSyncAt": logs[0]["finishedAt"] if logs else None,
-        "latestSyncStatus": logs[0]["status"] if logs else None,
+        "latestSyncAt": latest_task["finishedAt"] if latest_task else None,
+        "latestSyncStatus": run_status or (latest_run["status"] if latest_run else (latest_task["status"] if latest_task else None)),
+        "latestRunStatus": latest_run["status"] if latest_run else None,
+        "latestRunAt": latest_run["finishedAt"] if latest_run else None,
+        "latestTask": latest_task["syncType"] if latest_task else None,
+        "latestTaskStatus": latest_task["status"] if latest_task else None,
         "fileCount": len(files),
         "totalBytes": sum(f["bytes"] for f in files),
         "files": files,

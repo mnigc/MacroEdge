@@ -18,9 +18,9 @@ import {
 interface Data {
   correlationMatrix: { dates: string[]; series: { name: string; data: (number | null)[] }[] }
   correlationHistory: { dates: string[]; series: { name: string; data: (number | null)[] }[] }
-  currentCorrelations: { pair: string; correlation: number; status: string }[]
+  currentCorrelations: { pair: string; correlation: number | null; status: string }[]
   regimeDetection: { regime: string; regimeDesc: string; confidence: number }
-  diversificationScore: number
+  diversificationScore: number | null
   signal: { direction: string; strength: string; confidence: number; evidence: string[] }
   updatedAt: string
 }
@@ -86,7 +86,7 @@ export default function CrossAssetDashboard({ lang = 'zh' }: { lang?: Lang }) {
     <div className="space-y-4">
       <MacroCard accent={REGIME_ACCENT[data.regimeDetection.regime] || 'none'}>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          <StatTile label={tr(lang, '分散化评分')} value={`${data.diversificationScore}`} tone={data.diversificationScore > 60 ? 'up' : data.diversificationScore < 40 ? 'down' : 'neutral'} />
+          <StatTile label={tr(lang, '分散化评分')} value={data.diversificationScore != null ? `${data.diversificationScore}` : '--'} tone={data.diversificationScore == null ? 'neutral' : data.diversificationScore > 60 ? 'up' : data.diversificationScore < 40 ? 'down' : 'neutral'} />
           <StatTile label={tr(lang, '当前体制')} value={regimeLabel} />
           <StatTile label={tr(lang, '信号方向')} value={dirLabel} tone={data.signal.direction === 'risk_off' ? 'down' : 'up'} />
         </div>
@@ -102,7 +102,7 @@ export default function CrossAssetDashboard({ lang = 'zh' }: { lang?: Lang }) {
           {data.currentCorrelations.map((c, i) => (
             <div key={i} className="flex justify-between items-center py-1.5 border-b border-line last:border-0 text-xs">
               <span className="text-ink-2">{trApi(lang, c.pair)}</span>
-              <span className={`num font-medium ${CORR_COLORS[c.status] || 'text-ink-3'}`}>{c.correlation.toFixed(3)}</span>
+              <span className={`num font-medium ${CORR_COLORS[c.status] || 'text-ink-3'}`}>{c.correlation != null ? c.correlation.toFixed(3) : '--'}</span>
             </div>
           ))}
         </div>

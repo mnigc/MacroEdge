@@ -64,7 +64,7 @@ interface Data {
     dfii10: number | null
     t10yie: number | null
     residZ: number | null
-    residPercentile: number
+    residPercentile: number | null
     momentum20: number | null
     momentum60: number | null
   }
@@ -1020,7 +1020,7 @@ export function GoldDecisionDashboard({ lang = 'zh' }: { lang?: Lang }) {
   // tab 标签上的状态速览：不切 tab 也能扫完三个因子的当前状态
   const tabBadges: Record<TabKey, { text: string; cls: string }> = {
     both: {
-      text: `z ${signed(latest.residZ)} · P${latest.residPercentile.toFixed(0)}`,
+      text: `z ${signed(latest.residZ)} · P${latest.residPercentile != null ? latest.residPercentile.toFixed(0) : '--'}`,
       cls:
         latest.residZ == null
           ? 'text-ink-3'
@@ -1063,7 +1063,7 @@ export function GoldDecisionDashboard({ lang = 'zh' }: { lang?: Lang }) {
             <StatTile
               label={tr(lang, '定价残差 z')}
               value={signed(latest.residZ)}
-              sub={`${tr(lang, '5Y 分位 ')}${latest.residPercentile.toFixed(0)}`}
+              sub={`${tr(lang, '5Y 分位 ')}${latest.residPercentile != null ? latest.residPercentile.toFixed(0) : '--'}`}
               tone={residTone}
             />
             <StatTile

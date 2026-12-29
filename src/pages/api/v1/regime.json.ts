@@ -49,9 +49,12 @@ const YoY_WINDOW_DAYS = 45
 
 async function yoyAtDate(code: string, asOf: string, _region: string = 'US'): Promise<number | null> {
   const rows = await loadSeries(code, 0)
+  // CPI 月频数据于次月中旬发布：asOf 只能看到约 45 天前已发布的 CPI，
+  // 否则月初会把当月尚未公布的 CPI 计入同比。
+  const cutoff = toDateStr(new Date(new Date(`${asOf}T00:00:00Z`).getTime() - 45 * 24 * 3600 * 1000))
   const recent: { date: string; value: number }[] = []
   for (let i = rows.length - 1; i >= 0 && recent.length < 24; i--) {
-    if (rows[i].date <= asOf) recent.push(rows[i])
+    if (rows[i].date <= cutoff) recent.push(rows[i])
   }
   if (recent.length < 2) return null
   const current = recent[0].value
@@ -71,22 +74,31 @@ async function yoyAtDate(code: string, asOf: string, _region: string = 'US'): Pr
 function decideRegime(signals: Map<string, RegimeSignal>): { regime: RegimeType; score: number } {
   const ok = (name: string) => (signals.get(name)?.score ?? 0) === 1
   const ko = (name: string) => (signals.get(name)?.score ?? 0) === -1
-  const neutral = (name: string) => (signals.get(name)?.score ?? 0) === 0
 
   const growthOk = ok('cfnai')
   const inflationHigh = ko('cpi')
   const stress = ko('vix') || ko('bbb')
   const slopeNormal = ok('slope')
 
-  if (growthOk && !inflationHigh && !stress && slopeNormal) return { regime: 'GOLDILOCKS', score: 10 }
-  if (growthOk && !inflationHigh && stress) return { regime: 'RISK_ON', score: 7 }
+  // 核心信号全为中性 → 数据不足以判断（与 sync/sync_regime_backtest.py 一致）
+  const core = ['cfnai', 'cpi', 'fedfunds', 'vix', 'bbb']
+  if (core.every((n) => (signals.get(n)?.score ?? 0) === 0)) {
+    return { regime: 'UNKNOWN', score: 0 }
+  }
+
+  if (growthOk && !inflationHigh && !stress) {
+    return slopeNormal ? { regime: 'GOLDILOCKS', score: 10 } : { regime: 'GOLDILOCKS', score: 8 }
+  }
+  // 增长尚可但市场已进入压力状态：风险规避，而不是 RISK_ON
+  if (growthOk && !inflationHigh && stress) return { regime: 'RISK_OFF', score: 4 }
   if (growthOk && inflationHigh && !stress) return { regime: 'OVERHEAT', score: 6 }
   if (growthOk && inflationHigh && stress) return { regime: 'STAGFLATION', score: 4 }
-  if (!growthOk && inflationHigh && stress) return { regime: 'STAGFLATION', score: 3 }
+  if (!growthOk && inflationHigh) {
+    return stress ? { regime: 'STAGFLATION', score: 3 } : { regime: 'STAGFLATION', score: 2 }
+  }
   if (!growthOk && !inflationHigh && stress) return { regime: 'RISK_OFF', score: 2 }
-  if (neutral('cfnai') && ok('fedfunds') && !stress) return { regime: 'RECOVERY', score: 5 }
-
-  return { regime: 'UNKNOWN', score: 0 }
+  if (ok('fedfunds')) return { regime: 'RECOVERY', score: 5 }
+  return { regime: 'RECOVERY', score: 3 }
 }
 
 const LABELS: Record<RegimeType, string> = {

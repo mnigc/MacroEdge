@@ -26,7 +26,8 @@ interface Data {
   zScoreHistory: { dates: string[]; data: (number | null)[] }
   inflationGap: { dates: string[]; breakeven10y: (number | null)[]; cpiYoy: (number | null)[]; gap: (number | null)[]; currentGap: number | null }
   momentum: { chg1m: number | null; chg3m: number | null; chg1y: number | null }
-  forwardReturns: { devRange: string; avgReturn1m: number; avgReturn3m: number; avgReturn6m: number; avgReturn12m: number; winRate1m: number; winRate3m: number; winRate6m: number; winRate12m: number; sampleSize: number }[]
+  forwardReturns: { devRange: string; avgReturn1m: number | null; avgReturn3m: number | null; avgReturn6m: number | null; avgReturn12m: number | null; winRate1m: number | null; winRate3m: number | null; winRate6m: number | null; winRate12m: number | null; sampleSize: number }[]
+  forwardReturnsBaseline?: { avgReturn1m: number | null; avgReturn3m: number | null; avgReturn6m: number | null; avgReturn12m: number | null; sampleSize: number }
   deAnchoringEvents: { date: string; peakDeviation: number; z: number | null; ret3m: number | null; ret6m: number | null; ret12m: number | null; goldRet3m: number | null; goldRet6m: number | null; goldRet12m: number | null }[]
   currentSnapshot: { breakeven5y: number | null; breakeven10y: number | null; realYield5y: number | null; realYield10y: number | null; realYield20y: number | null; realYield30y: number | null; fedTargetPct: number }
   signal: { direction: string; strength: string; confidence: number; evidence: string[] }
@@ -193,6 +194,12 @@ export default function InflationAnchorDashboard({ lang = 'zh' }: { lang?: Lang 
 
   const a = data.anchorDeviation
   const statusTone = STATUS_TONE[a.anchorStatus] || 'neutral'
+  const fmtAvg = (v: number | null) => v == null
+    ? <span className="text-ink-3">--</span>
+    : <span className={v >= 0 ? 'text-up' : 'text-down'}>{v.toFixed(2)}%</span>
+  const fmtWin = (v: number | null) => v == null
+    ? <span className="text-ink-3">--</span>
+    : <span className={v >= 0.5 ? 'text-up' : 'text-down'}>{(v * 100).toFixed(0)}%</span>
   const dirTone = DIR_TONE[data.signal.direction] || 'neutral'
   const zTone: 'neutral' | 'warn' | 'down' = Math.abs(a.zScore ?? 0) >= 2 ? 'down' : Math.abs(a.zScore ?? 0) >= 1 ? 'warn' : 'neutral'
   const pct = (v: number | null) => v != null ? `${v.toFixed(0)}%` : '--'
@@ -266,17 +273,24 @@ export default function InflationAnchorDashboard({ lang = 'zh' }: { lang?: Lang 
         {data.forwardReturns.length > 0 ? (
           <>
             <p className="mb-3 text-2xs leading-relaxed text-ink-3">
-              {tr(lang, '近 10 年 10Y 通胀预期偏差处于不同区间时，S&P500 未来 1/3/6/12 个月的平均收益率与胜率。')}
+              {tr(lang, '近 10 年 10Y 通胀预期偏差处于不同区间时，S&P500 未来 1/3/6/12 个月的平均收益率与胜率；按持有期做非重叠抽样，样本为独立样本数。')}
             </p>
+            {data.forwardReturnsBaseline && (
+              <p className="mb-3 text-2xs leading-relaxed text-ink-3">
+                {tr(lang, '无条件基线（1M / 3M / 6M / 12M）：')}
+                {[data.forwardReturnsBaseline.avgReturn1m, data.forwardReturnsBaseline.avgReturn3m, data.forwardReturnsBaseline.avgReturn6m, data.forwardReturnsBaseline.avgReturn12m]
+                  .map((v) => v == null ? '--' : `${v.toFixed(2)}%`).join(' / ')}
+              </p>
+            )}
             <DataTable
               columns={[
                 { key: 'devRange', header: tr(lang, '偏差档位'), render: (r) => trApi(lang, r.devRange) },
-                { key: 'sampleSize', header: tr(lang, '样本数'), numeric: true, render: (r) => `${r.sampleSize}${tr(lang, ' 日')}` },
-                { key: 'avgReturn1m', header: tr(lang, '1M 均值'), numeric: true, render: (r) => <span className={r.avgReturn1m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn1m.toFixed(2)}%</span> },
-                { key: 'avgReturn3m', header: tr(lang, '3M 均值'), numeric: true, render: (r) => <span className={r.avgReturn3m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn3m.toFixed(2)}%</span> },
-                { key: 'avgReturn6m', header: tr(lang, '6M 均值'), numeric: true, render: (r) => <span className={r.avgReturn6m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn6m.toFixed(2)}%</span> },
-                { key: 'avgReturn12m', header: tr(lang, '12M 均值'), numeric: true, render: (r) => <span className={r.avgReturn12m >= 0 ? 'text-up' : 'text-down'}>{r.avgReturn12m.toFixed(2)}%</span> },
-                { key: 'winRate3m', header: tr(lang, '3M 胜率'), numeric: true, render: (r) => <span className={r.winRate3m >= 0.5 ? 'text-up' : 'text-down'}>{(r.winRate3m * 100).toFixed(0)}%</span> },
+                { key: 'sampleSize', header: tr(lang, '独立样本'), numeric: true, render: (r) => `${r.sampleSize}${tr(lang, ' 个')}` },
+                { key: 'avgReturn1m', header: tr(lang, '1M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn1m) },
+                { key: 'avgReturn3m', header: tr(lang, '3M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn3m) },
+                { key: 'avgReturn6m', header: tr(lang, '6M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn6m) },
+                { key: 'avgReturn12m', header: tr(lang, '12M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn12m) },
+                { key: 'winRate3m', header: tr(lang, '3M 胜率'), numeric: true, render: (r) => fmtWin(r.winRate3m) },
               ]}
               rows={data.forwardReturns.filter(r => r.sampleSize > 0)}
               rowKey={(r) => r.devRange}

@@ -29,14 +29,14 @@ interface Data {
 
 interface ForwardBucket {
   spreadRange: string
-  avgReturn1m: number
-  avgReturn3m: number
-  avgReturn6m: number
-  avgReturn12m: number
-  winRate1m: number
-  winRate3m: number
-  winRate6m: number
-  winRate12m: number
+  avgReturn1m: number | null
+  avgReturn3m: number | null
+  avgReturn6m: number | null
+  avgReturn12m: number | null
+  winRate1m: number | null
+  winRate3m: number | null
+  winRate6m: number | null
+  winRate12m: number | null
   sampleSize: number
 }
 
@@ -252,10 +252,10 @@ export default function YieldCurveRegimeDashboard({ lang = 'zh' }: { lang?: Lang
               {(currentForward?.buckets ?? []).filter(r => r.sampleSize > 0).map((r, i) => (
                 <tr key={i} className="border-b border-line last:border-0">
                   <td className="py-1.5 text-ink-2">{trApi(lang, r.spreadRange)}</td>
-                  <td className="py-1.5 text-right num">{r.avgReturn1m.toFixed(2)}%</td>
-                  <td className="py-1.5 text-right num">{r.avgReturn3m.toFixed(2)}%</td>
-                  <td className="py-1.5 text-right num">{r.avgReturn6m.toFixed(2)}%</td>
-                  <td className="py-1.5 text-right num">{(r.winRate12m * 100).toFixed(0)}%</td>
+                  <td className="py-1.5 text-right num">{r.avgReturn1m != null ? `${r.avgReturn1m.toFixed(2)}%` : '--'}</td>
+                  <td className="py-1.5 text-right num">{r.avgReturn3m != null ? `${r.avgReturn3m.toFixed(2)}%` : '--'}</td>
+                  <td className="py-1.5 text-right num">{r.avgReturn6m != null ? `${r.avgReturn6m.toFixed(2)}%` : '--'}</td>
+                  <td className="py-1.5 text-right num">{r.winRate12m != null ? `${(r.winRate12m * 100).toFixed(0)}%` : '--'}</td>
                   <td className="py-1.5 text-right num text-ink-3">{r.sampleSize}</td>
                 </tr>
               ))}

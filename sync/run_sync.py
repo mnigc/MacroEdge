@@ -205,11 +205,12 @@ def run_task(task_key):
         sys.argv = original_argv
         elapsed = (datetime.now() - start_time).total_seconds()
         log.info("完成: %s - 耗时 %.1fs", task["name"], elapsed)
+        write_manifest()
         return True
     except Exception as e:
         elapsed = (datetime.now() - start_time).total_seconds()
         log.error("失败: %s - 耗时 %.1fs - %s", task["name"], elapsed, e)
-        write_sync_log("run_sync", "failed", 0, f"{task_key}: {e}")
+        write_sync_log(task_key, "failed", 0, f"{task_key}: {e}")
         return False
 
 
@@ -250,7 +251,7 @@ def run_group(group_name):
         msg = f"任务组 {group_name} 全部失败: {fail_count}/{len(group_tasks)}"
     log.info(msg)
     write_sync_log("run_sync", status, success_count, msg)
-    write_manifest()
+    write_manifest(run_status=status)
     return fail_count == 0
 
 

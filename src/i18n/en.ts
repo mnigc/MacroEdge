@@ -161,7 +161,7 @@ export const en: Record<string, string> = {
   'method.curve-credit.title': 'Yield Curve & Credit Stress',
   'method.curve-credit.lead': 'Answers "which link in the funding chain is tightening first?"',
   'method.curve-credit.body.0': 'Yield curve: 10Y−2Y spread with 1-year and 5-year percentiles, plus a Nelson-Siegel decomposition into level (β0), slope (β1) and curvature (β2) to classify steepening, flattening or inversion.',
-  'method.curve-credit.body.1': 'Credit stress: BBB and high-yield spread levels, historical percentiles and changes. The focus is not "will there be a recession" but whether financing conditions are starting to deteriorate.',
+  'method.curve-credit.body.1': 'Credit stress: BBB and high-yield spread levels, historical percentiles and changes. The percentile window is labelled from the actual available history (ICE BAML series currently start in Dec 2023, so it reads "trailing 3 years" rather than 5 years). The focus is not "will there be a recession" but whether financing conditions are starting to deteriorate.',
 
   'method.cpi.title': 'CPI Inflation',
   'method.cpi.lead': 'Answers "how strong is price pressure, and where is the Fed\'s anchor?"',
@@ -189,7 +189,7 @@ export const en: Record<string, string> = {
   'method.inflation-anchor.lead': 'Answers "have long-term market inflation expectations become unanchored?"',
   'method.inflation-anchor.body.0': 'Deviation of 10Y breakeven inflation (T10YIE) from the Fed\'s 2% target, with its 252-day rolling z-score and 1-year / 5-year percentiles.',
   'method.inflation-anchor.body.1': 'State machine: |deviation| < 0.3% = anchored, 0.3%–0.8% = drifting, ≥ 0.8% = de-anchored.',
-  'method.inflation-anchor.body.2': 'Also included: 5Y5Y forward (2×10Y − 5Y), 5Y–10Y term slope, TIPS real yield curve and the "expected − realized" gap, with S&P 500 forward returns backtested by deviation bucket.',
+  'method.inflation-anchor.body.2': 'Also included: 5Y5Y forward (approximated as 2×10Y − 5Y), 5Y–10Y term slope, TIPS real yield curve and the "expected − realized" gap (CPI is applied from its mid-next-month release date to avoid look-ahead), with S&P 500 forward returns backtested by deviation bucket using non-overlapping samples and an unconditional baseline.',
   'method.inflation-anchor.formula': '5Y5Y = 2 × 10Y breakeven − 5Y breakeven',
 
   'method.cross-asset.title': 'Cross-Asset Correlation',

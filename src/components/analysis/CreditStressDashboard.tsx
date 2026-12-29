@@ -20,8 +20,9 @@ interface Data {
   spreadHistory: { dates: string[]; series: { name: string; data: (number | null)[] }[] }
   corrHistory: { dates: string[]; series: { name: string; data: (number | null)[] }[] }
   combinedStress: { creditStress: number | null; rateStress: number | null; combinedIndex: number | null; status: string; statusDesc: string }
-  currentSpread: { bbbSpread: number | null; hyOas: number | null; aaaSpread: number | null; wedge: number | null; spreadZScore: number | null; percentile5y: number | null }
-  forwardReturns: { spreadRange: string; avgReturn1m: number; avgReturn3m: number; avgReturn6m: number; avgReturn12m: number; winRate1m: number; winRate3m: number; winRate6m: number; winRate12m: number; sampleSize: number }[]
+  currentSpread: { bbbSpread: number | null; hyOas: number | null; aaaSpread: number | null; wedge: number | null; spreadZScore: number | null; percentile5y: number | null; percentileWindow?: string }
+  forwardReturns: { spreadRange: string; avgReturn1m: number | null; avgReturn3m: number | null; avgReturn6m: number | null; avgReturn12m: number | null; winRate1m: number | null; winRate3m: number | null; winRate6m: number | null; winRate12m: number | null; sampleSize: number }[]
+  forwardReturnsBaseline?: { avgReturn1m: number | null; avgReturn3m: number | null; avgReturn6m: number | null; avgReturn12m: number | null; sampleSize: number }
   stressEvents: { date: string; peakSpread: number; ret3m: number | null; ret6m: number | null; ret12m: number | null }[]
   thresholds: { median: number | null; p90: number | null }
   rateCreditCorr: number | null
@@ -172,6 +173,12 @@ export default function CreditStressDashboard({ lang = 'zh' }: { lang?: Lang }) 
   // winRate 是 0-1 比率。此前共用同一个 pct() 导致分位显示成 5000%。
   const pctRank = (v: number) => v.toFixed(0)
   const pctRate = (v: number) => (v * 100).toFixed(0)
+  const fmtAvg = (v: number | null) => v == null
+    ? <span className="text-ink-3">--</span>
+    : <span className={v >= 0 ? 'text-up' : 'text-down'}>{v.toFixed(2)}%</span>
+  const fmtWin = (v: number | null) => v == null
+    ? <span className="text-ink-3">--</span>
+    : <span className={v >= 0.5 ? 'text-up' : 'text-down'}>{pctRate(v)}%</span>
   const statusLabel = lang === 'en'
     ? cn(STRESS_EN, data.combinedStress.status)
     : cn(STRESS_CN, data.combinedStress.status)
@@ -183,7 +190,7 @@ export default function CreditStressDashboard({ lang = 'zh' }: { lang?: Lang }) 
           <StatTile label={tr(lang, 'BBB 利差')} value={data.currentSpread.bbbSpread != null ? `${data.currentSpread.bbbSpread.toFixed(2)}%` : '--'} />
           <StatTile label={tr(lang, 'HY OAS')} value={data.currentSpread.hyOas != null ? `${data.currentSpread.hyOas.toFixed(2)}%` : '--'} />
           <StatTile label={tr(lang, 'BBB-HY 溢价')} value={data.currentSpread.wedge != null ? `${data.currentSpread.wedge.toFixed(2)}%` : '--'} sub={tr(lang, 'HY − BBB，走阔=风险资产要求更高补偿')} />
-          <StatTile label={tr(lang, '历史分位')} value={data.currentSpread.percentile5y != null ? `${pctRank(data.currentSpread.percentile5y)}%` : '--'} sub={data.currentSpread.spreadZScore != null ? `Z: ${data.currentSpread.spreadZScore.toFixed(2)}` : undefined} />
+          <StatTile label={tr(lang, '历史分位')} value={data.currentSpread.percentile5y != null ? `${pctRank(data.currentSpread.percentile5y)}%` : '--'} sub={[data.currentSpread.percentileWindow, data.currentSpread.spreadZScore != null ? `Z: ${data.currentSpread.spreadZScore.toFixed(2)}` : null].filter(Boolean).join(' · ') || undefined} />
           <StatTile label={tr(lang, '复合指数')} value={data.combinedStress.combinedIndex != null ? data.combinedStress.combinedIndex.toFixed(3) : '--'} tone={statusTone} />
           <StatTile label={tr(lang, '状态')} value={statusLabel} sub={data.updatedAt} />
         </div>
@@ -213,52 +220,24 @@ export default function CreditStressDashboard({ lang = 'zh' }: { lang?: Lang }) 
         {data.forwardReturns.length > 0 ? (
           <>
             <p className="mb-3 text-2xs leading-relaxed text-ink-3">
-              {tr(lang, '近 10 年 BBB 信用利差处于不同区间时，S&P500 未来 1/3/6/12 个月的平均收益率与胜率。')}
+              {tr(lang, '近 10 年 BBB 信用利差处于不同区间时，S&P500 未来 1/3/6/12 个月的平均收益率与胜率；按持有期做非重叠抽样，样本为独立样本数。')}
             </p>
+            {data.forwardReturnsBaseline && (
+              <p className="mb-3 text-2xs leading-relaxed text-ink-3">
+                {tr(lang, '无条件基线（1M / 3M / 6M / 12M）：')}
+                {[data.forwardReturnsBaseline.avgReturn1m, data.forwardReturnsBaseline.avgReturn3m, data.forwardReturnsBaseline.avgReturn6m, data.forwardReturnsBaseline.avgReturn12m]
+                  .map((v) => v == null ? '--' : `${v.toFixed(2)}%`).join(' / ')}
+              </p>
+            )}
             <DataTable
               columns={[
                 { key: 'spreadRange', header: tr(lang, '利差档位'), render: (r) => trApi(lang, r.spreadRange) },
-                { key: 'sampleSize', header: tr(lang, '样本数'), numeric: true, render: (r) => `${r.sampleSize}${tr(lang, ' 日')}` },
-                {
-                  key: 'avgReturn1m', header: tr(lang, '1M 均值'), numeric: true,
-                  render: (r) => (
-                    <span className={r.avgReturn1m >= 0 ? 'text-up' : 'text-down'}>
-                      {r.avgReturn1m.toFixed(2)}%
-                    </span>
-                  ),
-                },
-                {
-                  key: 'avgReturn3m', header: tr(lang, '3M 均值'), numeric: true,
-                  render: (r) => (
-                    <span className={r.avgReturn3m >= 0 ? 'text-up' : 'text-down'}>
-                      {r.avgReturn3m.toFixed(2)}%
-                    </span>
-                  ),
-                },
-                {
-                  key: 'avgReturn6m', header: tr(lang, '6M 均值'), numeric: true,
-                  render: (r) => (
-                    <span className={r.avgReturn6m >= 0 ? 'text-up' : 'text-down'}>
-                      {r.avgReturn6m.toFixed(2)}%
-                    </span>
-                  ),
-                },
-                {
-                  key: 'avgReturn12m', header: tr(lang, '12M 均值'), numeric: true,
-                  render: (r) => (
-                    <span className={r.avgReturn12m >= 0 ? 'text-up' : 'text-down'}>
-                      {r.avgReturn12m.toFixed(2)}%
-                    </span>
-                  ),
-                },
-                {
-                  key: 'winRate3m', header: tr(lang, '3M 胜率'), numeric: true,
-                  render: (r) => (
-                    <span className={r.winRate3m >= 0.5 ? 'text-up' : 'text-down'}>
-                      {pctRate(r.winRate3m)}%
-                    </span>
-                  ),
-                },
+                { key: 'sampleSize', header: tr(lang, '独立样本'), numeric: true, render: (r) => `${r.sampleSize}${tr(lang, ' 个')}` },
+                { key: 'avgReturn1m', header: tr(lang, '1M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn1m) },
+                { key: 'avgReturn3m', header: tr(lang, '3M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn3m) },
+                { key: 'avgReturn6m', header: tr(lang, '6M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn6m) },
+                { key: 'avgReturn12m', header: tr(lang, '12M 均值'), numeric: true, render: (r) => fmtAvg(r.avgReturn12m) },
+                { key: 'winRate3m', header: tr(lang, '3M 胜率'), numeric: true, render: (r) => fmtWin(r.winRate3m) },
               ]}
               rows={data.forwardReturns.filter(r => r.sampleSize > 0)}
               rowKey={(r) => r.spreadRange}

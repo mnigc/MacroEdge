@@ -12,10 +12,22 @@
   - history:  净流动性时序 + 滚动 z-score
   - status / statusDesc:  人类可读的当前状态
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 
-from sync_base import _setup_logger, get_conn, write_sync_log, upsert_analysis_result
-from analysis import mean, z_score, percentile_rank, quantile
+from sync_base import (
+    _setup_logger,
+    load_indicator_points,
+    load_asset_points,
+    write_sync_log,
+    upsert_analysis_result,
+)
+from analysis import (
+    mean,
+    percentile_rank,
+    quantile,
+    select_non_overlapping,
+    forward_return,
+)
 
 
 ENDPOINT = "analysis/liquidity"
@@ -23,6 +35,7 @@ HORIZON = 10 * 365
 SP500_SYMBOL = "^GSPC"
 HORIZONS = [(20, 60), (60, 120), (120, 180), (240, 365)]
 TREND_WINDOW = 8  # 净流动性趋势判断窗口（周）
+Z_WINDOW = 260    # 5 年 × 52 周（此前 252 周≈4.8 年，与 5Y 标签不一致）
 
 # 关键历史事件（流动性视角）。label 短、desc 详细
 LIQUIDITY_EVENTS = [
@@ -39,53 +52,14 @@ LIQUIDITY_EVENTS = [
 log = _setup_logger("sync_analysis_liquidity")
 
 
-def _to_date(v):
-    return str(v)[:10]
+def _load_indicator(code, horizon):
+    return load_indicator_points(code, limit=horizon)
 
 
-def _add_days(date_str, days):
-    d = datetime.strptime(date_str, "%Y-%m-%d") + timedelta(days=days)
-    return d.strftime("%Y-%m-%d")
-
-
-def _load_indicator(conn, code, region, horizon):
-    with conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT d.period_date, d.value
-            FROM indicator_data d
-            JOIN indicators i ON i.id = d.indicator_id
-            WHERE i.code = %s AND i.region = %s
-              AND d.value IS NOT NULL
-            ORDER BY d.period_date DESC
-            LIMIT %s
-            """,
-            (code, region, horizon),
-        )
-        rows = cur.fetchall()
+def _load_sp500(horizon):
     return [
-        {"date": _to_date(r["period_date"]), "value": float(r["value"])}
-        for r in reversed(rows)
-    ]
-
-
-def _load_sp500(conn, horizon):
-    with conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT p.trade_date, p.close_price
-            FROM asset_prices p
-            JOIN assets a ON a.id = p.asset_id
-            WHERE a.symbol = %s AND p.close_price IS NOT NULL
-            ORDER BY p.trade_date DESC
-            LIMIT %s
-            """,
-            (SP500_SYMBOL, horizon + 365),
-        )
-        rows = cur.fetchall()
-    return [
-        {"date": _to_date(r["trade_date"]), "value": float(r["close_price"])}
-        for r in reversed(rows)
+        {"date": p["date"], "value": p["close"]}
+        for p in load_asset_points(SP500_SYMBOL, limit=horizon + 365)
     ]
 
 
@@ -146,17 +120,14 @@ def _rolling_z(values, window):
 def _calc_forward_returns(net_points, price_points):
     """按近 TREND_WINDOW 周净流动性变化方向分组，统计标普未来 1/3/6/12 月收益。
 
-    返回: [{ regime: 'expansion'|'contraction'|'neutral', n, avgReturn1m, ..., winRate1m, ... }, ...]
+    按持有期做非重叠抽样（相邻样本间隔 ≥ 持有期），并额外输出全样本无条件基线。
     """
-    sorted_prices = [(p["date"], p["value"]) for p in sorted(price_points, key=lambda p: p["date"])]
-    price_map = dict(sorted_prices)
+    price_dates = sorted(p["date"] for p in price_points)
+    price_map = {p["date"]: p["value"] for p in price_points}
     sorted_net = sorted(net_points, key=lambda p: p["date"])
 
-    # 周频（Fed 数据本身就是 weekly）数据，TREND_WINDOW 周即 TREND_WINDOW 个点
-    # 按期限分别分桶：此前把 4 个期限 append 进同一扁平列表再按 [0::4] 切片，
-    # 一旦某基准日缺任一期限（数据尾部的前瞻收益必然逐个缺席），切片就整体错位
-    buckets = {r: {i: [] for i in range(len(HORIZONS))} for r in ("expansion", "contraction", "neutral")}
-    base_counts = {r: 0 for r in buckets}
+    groups = {r: [] for r in ("expansion", "contraction", "neutral")}
+    all_points = []
     for i in range(TREND_WINDOW, len(sorted_net)):
         cur = sorted_net[i]["value"]
         prev = sorted_net[i - TREND_WINDOW]["value"]
@@ -167,202 +138,201 @@ def _calc_forward_returns(net_points, price_points):
             regime = "contraction"
         else:
             regime = "neutral"
-        base_date = sorted_net[i]["date"]
-        base_price = price_map.get(base_date)
-        if not base_price or base_price <= 0:
-            continue
-        appended = False
-        for hi, (days, _) in enumerate(HORIZONS):
-            target = _add_days(base_date, days)
-            tp = None
-            for d, v in sorted_prices:
-                if d >= target:
-                    tp = v
-                    break
-            if tp is not None:
-                buckets[regime][hi].append((tp / base_price - 1) * 100)
-                appended = True
-        if appended:
-            base_counts[regime] += 1
+        pt = {"date": sorted_net[i]["date"]}
+        groups[regime].append(pt)
+        all_points.append(pt)
 
-    def _stat(vals, fn):
+    def horizon_stats(points):
+        per = {}
+        for hi, (days, _) in enumerate(HORIZONS):
+            sampled = select_non_overlapping(points, days)
+            vals = []
+            for p in sampled:
+                r = forward_return(price_dates, price_map, p["date"], days)
+                if r is not None:
+                    vals.append(r)
+            per[hi] = vals
+        return per
+
+    def stat(vals, fn):
         return round(fn(vals), 2) if vals else None
 
-    out = []
-    for regime in ("expansion", "contraction", "neutral"):
-        per = buckets[regime]
-        if base_counts[regime] == 0:
-            out.append({
-                "regime": regime,
-                "n": 0,
-                "avgReturn1m": None, "avgReturn3m": None, "avgReturn6m": None, "avgReturn12m": None,
-                "winRate1m": None, "winRate3m": None, "winRate6m": None, "winRate12m": None,
-            })
-            continue
-        out.append({
+    def pack(regime, per, base_points):
+        labels = {20: "1m", 60: "3m", 120: "6m", 240: "12m"}
+        return {
             "regime": regime,
-            # n = 该体制下有效基准日数量（各期限样本因前瞻窗口递减是正常现象）
-            "n": base_counts[regime],
-            "avgReturn1m": _stat(per[0], mean),
-            "avgReturn3m": _stat(per[1], mean),
-            "avgReturn6m": _stat(per[2], mean),
-            "avgReturn12m": _stat(per[3], mean),
+            "n": len(select_non_overlapping(base_points, 20)),
+            "samples": {labels[days]: len(per[hi]) for hi, (days, _) in enumerate(HORIZONS)},
+            "avgReturn1m": stat(per[0], mean),
+            "avgReturn3m": stat(per[1], mean),
+            "avgReturn6m": stat(per[2], mean),
+            "avgReturn12m": stat(per[3], mean),
             "winRate1m": round(sum(1 for v in per[0] if v > 0) / len(per[0]), 3) if per[0] else None,
             "winRate3m": round(sum(1 for v in per[1] if v > 0) / len(per[1]), 3) if per[1] else None,
             "winRate6m": round(sum(1 for v in per[2] if v > 0) / len(per[2]), 3) if per[2] else None,
             "winRate12m": round(sum(1 for v in per[3] if v > 0) / len(per[3]), 3) if per[3] else None,
-        })
-    return out
+        }
+
+    out = [pack(regime, horizon_stats(groups[regime]), groups[regime])
+           for regime in ("expansion", "contraction", "neutral")]
+    baseline = pack("all", horizon_stats(all_points), all_points)
+    return out, baseline
 
 
 def sync():
-    with get_conn() as conn:
-        fed = _load_indicator(conn, "FED_BALANCE_SHEET", "GLOBAL", HORIZON)
-        rrp = _load_indicator(conn, "FED_RRP", "GLOBAL", HORIZON)
-        tga = _load_indicator(conn, "FED_TGA", "GLOBAL", HORIZON)
-        sp500 = _load_sp500(conn, HORIZON)
+    fed = _load_indicator("FED_BALANCE_SHEET", HORIZON)
+    rrp = _load_indicator("FED_RRP", HORIZON)
+    tga = _load_indicator("FED_TGA", HORIZON)
+    sp500 = _load_sp500(HORIZON)
 
-        if len(fed) < TREND_WINDOW * 2:
-            raise RuntimeError("美联储总资产数据不足，无法计算净流动性")
+    if len(fed) < TREND_WINDOW * 2:
+        raise RuntimeError("美联储总资产数据不足，无法计算净流动性")
 
-        net = _build_net_liquidity(fed, rrp, tga)
-        if len(net) < TREND_WINDOW * 2:
-            raise RuntimeError("净流动性数据不足")
+    net = _build_net_liquidity(fed, rrp, tga)
+    if len(net) < TREND_WINDOW * 2:
+        raise RuntimeError("净流动性数据不足")
 
-        net_values = [p["value"] for p in net]
-        net_values_t = [p["value"] / 1e6 for p in net]  # 百万美元 → 万亿美元
+    net_values_t = [p["value"] / 1e6 for p in net]  # 百万美元 → 万亿美元
 
-        latest = net[-1]
-        prev = net[-2] if len(net) >= 2 else None
-        prev_w = net[-(1 + TREND_WINDOW)] if len(net) > TREND_WINDOW else None
+    latest = net[-1]
+    prev = net[-2] if len(net) >= 2 else None
+    prev_w = net[-(1 + TREND_WINDOW)] if len(net) > TREND_WINDOW else None
 
-        # z-score：滚动 252 周（约 5 年）
-        rolling_zs = _rolling_z(net_values_t, 252)
-        cur_z = rolling_zs[-1] if rolling_zs else None
+    # z-score / 分位：滚动 260 周 = 5 年，与字段名 5Y 一致
+    rolling_zs = _rolling_z(net_values_t, Z_WINDOW)
+    cur_z = rolling_zs[-1] if rolling_zs else None
 
-        # 5 年分位
-        last5y = net_values_t[-252:] if len(net_values_t) >= 252 else net_values_t
-        cur = net_values_t[-1]
-        cur_pct = round(percentile_rank(last5y, cur), 1) if last5y else None
+    last5y = net_values_t[-Z_WINDOW:]
+    cur = net_values_t[-1]
+    cur_pct = (
+        round(percentile_rank(last5y, cur), 1)
+        if len(last5y) >= Z_WINDOW else None
+    )
 
-        # 趋势
-        if prev_w:
-            delta_t = net_values_t[-1] - net_values_t[-(1 + TREND_WINDOW)]
-        else:
-            delta_t = None
+    # 趋势
+    if prev_w:
+        delta_t = net_values_t[-1] - net_values_t[-(1 + TREND_WINDOW)]
+    else:
+        delta_t = None
 
-        # 阈值
-        sorted_v = sorted(net_values_t)
-        median_v = round(quantile(sorted_v, 0.5), 4) if sorted_v else None
-        p10_v = round(quantile(sorted_v, 0.1), 4) if sorted_v else None
-        p90_v = round(quantile(sorted_v, 0.9), 4) if sorted_v else None
+    # 阈值（近 5 年窗口，与分位口径一致）
+    sorted_v = sorted(last5y)
+    median_v = round(quantile(sorted_v, 0.5), 4) if sorted_v else None
+    p10_v = round(quantile(sorted_v, 0.1), 4) if sorted_v else None
+    p90_v = round(quantile(sorted_v, 0.9), 4) if sorted_v else None
 
-        # 体制分类
-        if cur_z is None:
-            regime = "neutral"
-            strength = "moderate"
-        elif cur_z >= 1.0:
-            regime = "expansion"
-            strength = "strong" if cur_z >= 1.5 else "moderate"
-        elif cur_z <= -1.0:
-            regime = "contraction"
-            strength = "strong" if cur_z <= -1.5 else "moderate"
-        else:
-            regime = "neutral"
-            strength = "moderate"
+    # 体制分类
+    if cur_z is None:
+        regime = "neutral"
+        strength = "moderate"
+    elif cur_z >= 1.0:
+        regime = "expansion"
+        strength = "strong" if cur_z >= 1.5 else "moderate"
+    elif cur_z <= -1.0:
+        regime = "contraction"
+        strength = "strong" if cur_z <= -1.5 else "moderate"
+    else:
+        regime = "neutral"
+        strength = "moderate"
 
-        # 置信度：基于 z-score 极端程度 + 趋势一致性
-        evidence_z = abs(cur_z) if cur_z is not None else 0
-        trend_dir = 0 if delta_t is None else (1 if delta_t > 0 else -1)
-        z_dir = 0 if cur_z is None else (1 if cur_z > 0 else -1)
-        align = 1 if trend_dir == z_dir else -1
-        # 基础置信度 50，z 越大越极端、趋势越一致越高
-        base = 50 + min(evidence_z * 8, 30) + (10 if align > 0 else -5)
-        confidence = max(35, min(85, round(base)))
+    # 置信度：基于 z-score 极端程度 + 趋势一致性
+    evidence_z = abs(cur_z) if cur_z is not None else 0
+    trend_dir = 0 if delta_t is None else (1 if delta_t > 0 else -1)
+    z_dir = 0 if cur_z is None else (1 if cur_z > 0 else -1)
+    align = 1 if trend_dir == z_dir else -1
+    base = 50 + min(evidence_z * 8, 30) + (10 if align > 0 else -5)
+    confidence = max(35, min(85, round(base)))
 
-        # 事件命中（仅保留已有数据范围内的）
-        available_dates = {p["date"] for p in net}
-        events = [e for e in LIQUIDITY_EVENTS if e["date"] in available_dates]
+    # 事件命中（仅保留落在数据区间内的事件；事件日期不必是 Fed 周频发布日）
+    net_first, net_last = net[0]["date"], net[-1]["date"]
+    events = [e for e in LIQUIDITY_EVENTS if net_first <= e["date"] <= net_last]
 
-        # 状态描述
-        if regime == "expansion":
-            status = "abundant"
-            status_desc = "净流动性处于历史高位区间，风险资产偏多"
-        elif regime == "contraction":
-            status = "tight"
-            status_desc = "净流动性处于历史低位区间，需警惕流动性收紧"
-        else:
-            status = "neutral"
-            status_desc = "净流动性处于中性区间，结构未现极端"
+    # 状态描述
+    if regime == "expansion":
+        status = "abundant"
+        status_desc = "净流动性处于历史高位区间，风险资产偏多"
+    elif regime == "contraction":
+        status = "tight"
+        status_desc = "净流动性处于历史低位区间，需警惕流动性收紧"
+    else:
+        status = "neutral"
+        status_desc = "净流动性处于中性区间，结构未现极端"
 
-        # 证据链
-        evidence = []
-        evidence.append(f"净流动性 {round(cur, 2)} 万亿美元")
-        if prev:
-            wk = round(net_values_t[-1] - net_values_t[-2], 4)
-            evidence.append(f"周变化 {'+' if wk >= 0 else ''}{wk} 万亿")
-        if delta_t is not None:
-            tag = f"{TREND_WINDOW} 周趋势 {'+' if delta_t >= 0 else ''}{round(delta_t, 2)}T"
-            evidence.append(tag)
-        if cur_z is not None:
-            evidence.append(f"5Y z-score {cur_z:.2f}（{'扩张' if cur_z > 0 else '收缩'}）")
-        if cur_pct is not None:
-            evidence.append(f"5Y 分位 {cur_pct:.0f}%")
-        if status_desc:
-            evidence.append(status_desc)
+    # 证据链
+    evidence = []
+    evidence.append(f"净流动性 {round(cur, 2)} 万亿美元")
+    if prev:
+        wk = round(net_values_t[-1] - net_values_t[-2], 4)
+        evidence.append(f"周变化 {'+' if wk >= 0 else ''}{wk} 万亿")
+    if delta_t is not None:
+        tag = f"{TREND_WINDOW} 周趋势 {'+' if delta_t >= 0 else ''}{round(delta_t, 2)}T"
+        evidence.append(tag)
+    if cur_z is not None:
+        evidence.append(f"5Y z-score {cur_z:.2f}（{'扩张' if cur_z > 0 else '收缩'}）")
+    if cur_pct is not None:
+        evidence.append(f"5Y 分位 {cur_pct:.0f}%")
+    if status_desc:
+        evidence.append(status_desc)
 
-        # 前瞻收益
-        forward_returns = _calc_forward_returns(net, sp500)
+    # 前瞻收益（非重叠抽样 + 无条件基线）
+    forward_returns, baseline = _calc_forward_returns(net, sp500)
 
-        # 历史时序（保持 weekly 颗粒度，与前端图表一致）
-        history_dates = [p["date"] for p in net]
-        history_values = net_values_t
-        history_z = rolling_zs
+    # 历史时序（保持 weekly 颗粒度，与前端图表一致）
+    history_dates = [p["date"] for p in net]
+    history_values = net_values_t
+    history_z = rolling_zs
 
-        data = {
-            "current": {
-                "netLiquidityTrn": round(cur, 4) if cur is not None else None,
-                "weeklyChangeTrn": round(net_values_t[-1] - net_values_t[-2], 4) if len(net_values_t) >= 2 else None,
-                "trendChangeTrn": round(delta_t, 4) if delta_t is not None else None,
-                "zScore5y": cur_z,
-                "percentile5y": cur_pct,
-                "asOf": latest["date"],
-            },
-            "thresholds": {
-                "median": median_v,
-                "p10": p10_v,
-                "p90": p90_v,
-            },
-            "signal": {
-                "direction": regime,
-                "strength": strength,
-                "confidence": confidence,
-                "status": status,
-                "statusDesc": status_desc,
-                "evidence": evidence,
-            },
-            "history": {
-                "dates": history_dates,
-                "netLiquidityTrn": [round(v, 4) for v in history_values],
-                "zScore5y": history_z,
-            },
-            "liquidityEvents": events,
-            "forwardReturns": forward_returns,
-            "components": {
-                "fedLastTrn": round(fed[-1]["value"] / 1e6, 4) if fed else None,
-                "rrpLastTrn": round(_ffill(rrp)[-1]["value"] / 1000, 4) if rrp else None,
-                "tgaLastTrn": round(_ffill(tga)[-1]["value"] / 1e6, 4) if tga else None,
-            },
-            "updatedAt": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
-        }
+    data = {
+        "current": {
+            "netLiquidityTrn": round(cur, 4) if cur is not None else None,
+            "weeklyChangeTrn": round(net_values_t[-1] - net_values_t[-2], 4) if len(net_values_t) >= 2 else None,
+            "trendChangeTrn": round(delta_t, 4) if delta_t is not None else None,
+            "zScore5y": cur_z,
+            "percentile5y": cur_pct,
+            "asOf": latest["date"],
+        },
+        "thresholds": {
+            "median": median_v,
+            "p10": p10_v,
+            "p90": p90_v,
+        },
+        "signal": {
+            "direction": regime,
+            "strength": strength,
+            "confidence": confidence,
+            "status": status,
+            "statusDesc": status_desc,
+            "evidence": evidence,
+        },
+        "history": {
+            "dates": history_dates,
+            "netLiquidityTrn": [round(v, 4) for v in history_values],
+            "zScore5y": history_z,
+        },
+        "liquidityEvents": events,
+        "forwardReturns": forward_returns,
+        "forwardReturnsBaseline": baseline,
+        "components": {
+            "fedLastTrn": round(fed[-1]["value"] / 1e6, 4) if fed else None,
+            "rrpLastTrn": round(_ffill(rrp)[-1]["value"] / 1000, 4) if rrp else None,
+            "tgaLastTrn": round(_ffill(tga)[-1]["value"] / 1e6, 4) if tga else None,
+        },
+        "methodology": {
+            "netLiquidity": "美联储总资产(WALCL) − 隔夜逆回购(RRPONTSYD) − TGA(WTREGEN)，统一折算为万亿美元",
+            "scope": "仅纳入美联储口径；欧央行/日央行资产负债表受币种与折算影响，只在全球流动性页展示，不并入净流动性",
+            "window": "z-score 与分位窗口 260 周（5 年）",
+            "forwardReturns": "按近 8 周净流动性变化方向分组；按持有期非重叠抽样，并给出无条件基线",
+        },
+        "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
 
-        valid_from = latest["date"]
-        upsert_analysis_result(conn, ENDPOINT, valid_from, data)
-        log.info(
-            "写入预计算结果 [%s]: valid_from=%s, regime=%s, z=%.2f, pct=%.0f%%",
-            ENDPOINT, valid_from, regime, cur_z or 0, cur_pct or 0,
-        )
-        write_sync_log("analysis_liquidity", "success", 1, "", ENDPOINT)
+    valid_from = latest["date"]
+    upsert_analysis_result(ENDPOINT, valid_from, data)
+    log.info(
+        "写入预计算结果 [%s]: valid_from=%s, regime=%s, z=%.2f, pct=%.0f%%",
+        ENDPOINT, valid_from, regime, cur_z or 0, cur_pct or 0,
+    )
+    write_sync_log("analysis_liquidity", "success", 1, "", ENDPOINT)
 
 
 def main():

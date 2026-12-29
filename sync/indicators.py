@@ -137,7 +137,7 @@ INDICATORS = {
                                           sub="央行资产负债表", unit="百万欧元", freq="weekly",
                                           source="fred", series="ECBASSETSW"),
     ("BOJ_BALANCE_SHEET", "GLOBAL"): dict(zh="日本央行总资产", en="BOJ Total Assets", cat="全球流动性",
-                                          sub="央行资产负债表", unit="百亿日元", freq="monthly",
+                                          sub="央行资产负债表", unit="亿日元", freq="monthly",
                                           source="fred", series="JPNASSETS"),
 
     # ── 货币市场与准备金（FRED，补齐「准备金 → SOFR」传导链）──

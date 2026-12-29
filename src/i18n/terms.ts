@@ -153,6 +153,7 @@ export const ANCHOR_EN: Record<string, string> = {
   anchored: 'Anchored',
   drifting: 'Drifting',
   deanchored: 'De-anchored',
+  unknown: 'Insufficient data',
 }
 
 /** 收益率曲线信号英文枚举 */

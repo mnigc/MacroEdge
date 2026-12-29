@@ -161,7 +161,7 @@ export const zh: Record<string, string> = {
   'method.curve-credit.title': '收益率曲线与信用压力',
   'method.curve-credit.lead': '回答「资金链条哪一环开始变紧」。',
   'method.curve-credit.body.0': '收益率曲线：10Y−2Y 利差及其 1 年 / 5 年分位；并用 Nelson-Siegel 模型把整条曲线分解成水平（β0）、斜率（β1）、曲率（β2）三个因子，判断当前是陡峭化、平坦化还是倒挂。',
-  'method.curve-credit.body.1': '信用压力：BBB 与高收益利差水平、历史分位与变化。盯的不是「会不会衰退」，而是融资条件有没有开始恶化。',
+  'method.curve-credit.body.1': '信用压力：BBB 与高收益利差水平、历史分位与变化。分位窗口按实际可用历史动态标注（ICE BAML 序列当前自 2023-12 起，标注为「近 3 年」而非 5 年）。盯的不是「会不会衰退」，而是融资条件有没有开始恶化。',
 
   'method.cpi.title': 'CPI 通胀',
   'method.cpi.lead': '回答「物价压力有多大、联储盯的锚在哪」。',
@@ -189,7 +189,7 @@ export const zh: Record<string, string> = {
   'method.inflation-anchor.lead': '回答「市场的长期通胀预期有没有脱锚」。',
   'method.inflation-anchor.body.0': '10Y 盈亏平衡通胀（T10YIE）相对联储 2% 目标的偏差，及其 252 日滚动 Z-Score 与 1 年 / 5 年分位。',
   'method.inflation-anchor.body.1': '状态机：|偏差| < 0.3% 记为锚定（anchored），0.3%–0.8% 为漂移（drifting），≥ 0.8% 为脱锚（deanchored）。',
-  'method.inflation-anchor.body.2': '同时给出 5Y5Y 远期（2×10Y − 5Y 换算）、5Y-10Y 期限斜率、TIPS 实际利率曲线与「预期 − 已实现」缺口，并按偏差分档回测 S&P500 前瞻收益。',
+  'method.inflation-anchor.body.2': '同时给出 5Y5Y 远期（2×10Y − 5Y 近似换算）、5Y-10Y 期限斜率、TIPS 实际利率曲线与「预期 − 已实现」缺口（CPI 按次月 15 日发布日填充，避免当月前视），并按偏差分档回测 S&P500 前瞻收益（非重叠抽样 + 无条件基线）。',
   'method.inflation-anchor.formula': '5Y5Y = 2 × 10Y 盈亏平衡 − 5Y 盈亏平衡',
 
   'method.cross-asset.title': '跨资产联动',

@@ -38,12 +38,12 @@ interface BacktestSummary {
   label: string
   count: number
   avgConfidence: number
-  avgReturn1m: number
-  avgReturn3m: number
-  avgReturn6m: number
-  avgReturn12m: number
+  avgReturn1m: number | null
+  avgReturn3m: number | null
+  avgReturn6m: number | null
+  avgReturn12m: number | null
   winRate1m: number
-  winRate3m: number
+  winRate3m: number | null
   winRate6m: number
   winRate12m: number
 }
@@ -406,41 +406,51 @@ export function RegimeDetailDashboard({ lang = 'zh' }: { lang?: Lang }) {
                 {
                   key: 'avgReturn1m', header: tr(lang, '1M 收益'), numeric: true,
                   render: (r) => (
-                    <span className={r.avgReturn1m >= 0 ? 'text-up' : 'text-down'}>
-                      {(r.avgReturn1m * 100).toFixed(2)}%
-                    </span>
+                    r.avgReturn1m == null ? <span className="text-ink-3">--</span> : (
+                      <span className={r.avgReturn1m >= 0 ? 'text-up' : 'text-down'}>
+                        {(r.avgReturn1m * 100).toFixed(2)}%
+                      </span>
+                    )
                   ),
                 },
                 {
                   key: 'avgReturn3m', header: tr(lang, '3M 收益'), numeric: true,
                   render: (r) => (
-                    <span className={r.avgReturn3m >= 0 ? 'text-up' : 'text-down'}>
-                      {(r.avgReturn3m * 100).toFixed(2)}%
-                    </span>
+                    r.avgReturn3m == null ? <span className="text-ink-3">--</span> : (
+                      <span className={r.avgReturn3m >= 0 ? 'text-up' : 'text-down'}>
+                        {(r.avgReturn3m * 100).toFixed(2)}%
+                      </span>
+                    )
                   ),
                 },
                 {
                   key: 'avgReturn6m', header: tr(lang, '6M 收益'), numeric: true,
                   render: (r) => (
-                    <span className={r.avgReturn6m >= 0 ? 'text-up' : 'text-down'}>
-                      {(r.avgReturn6m * 100).toFixed(2)}%
-                    </span>
+                    r.avgReturn6m == null ? <span className="text-ink-3">--</span> : (
+                      <span className={r.avgReturn6m >= 0 ? 'text-up' : 'text-down'}>
+                        {(r.avgReturn6m * 100).toFixed(2)}%
+                      </span>
+                    )
                   ),
                 },
                 {
                   key: 'avgReturn12m', header: tr(lang, '12M 收益'), numeric: true,
                   render: (r) => (
-                    <span className={r.avgReturn12m >= 0 ? 'text-up' : 'text-down'}>
-                      {(r.avgReturn12m * 100).toFixed(2)}%
-                    </span>
+                    r.avgReturn12m == null ? <span className="text-ink-3">--</span> : (
+                      <span className={r.avgReturn12m >= 0 ? 'text-up' : 'text-down'}>
+                        {(r.avgReturn12m * 100).toFixed(2)}%
+                      </span>
+                    )
                   ),
                 },
                 {
                   key: 'winRate3m', header: tr(lang, '3M 胜率'), numeric: true,
                   render: (r) => (
-                    <span className={r.winRate3m >= 0.5 ? 'text-up' : 'text-down'}>
-                      {(r.winRate3m * 100).toFixed(1)}%
-                    </span>
+                    r.winRate3m == null ? <span className="text-ink-3">--</span> : (
+                      <span className={r.winRate3m >= 0.5 ? 'text-up' : 'text-down'}>
+                        {(r.winRate3m * 100).toFixed(1)}%
+                      </span>
+                    )
                   ),
                 },
               ]}

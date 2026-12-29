@@ -39,6 +39,7 @@ export const ANCHOR_CN: Record<string, string> = {
   anchored: '锚定',
   drifting: '漂移',
   deanchored: '脱锚',
+  unknown: '数据不足',
 }
 
 /** 收益率曲线形态信号 */

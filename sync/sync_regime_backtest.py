@@ -12,6 +12,7 @@
     python sync_regime_backtest.py [--years N]
 """
 import sys
+from bisect import bisect_right
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from collections import defaultdict
@@ -76,13 +77,18 @@ def get_latest_value(arr: list, date: str) -> float | None:
 
 
 def compute_yoy(data: dict, date: str) -> float | None:
-    """计算 YoY 同比"""
+    """计算 YoY 同比。
+
+    CPI 于次月中旬发布：月末 t 只能使用 t-1 月及更早的 CPI，避免把当月
+    尚未公布的 CPI 计入当月体制快照。
+    """
     arr = data.get("CPI", [])
     if not arr:
         return None
+    cutoff = add_months(date, -1)
     current = None
     for d, v in reversed(arr):
-        if d <= date:
+        if d <= cutoff:
             current = (d, v)
             break
     if current is None:
@@ -118,27 +124,41 @@ def score_indicator(code: str, value: float) -> int:
 
 
 def decide_regime(scores: dict) -> tuple[str, int]:
-    """根据指标评分决定体制"""
+    """根据指标评分决定体制（与 src/pages/api/v1/regime.json.ts 的 decideRegime 保持一致）。
+
+    规则：
+      - 增长 OK + 通胀不高 + 无压力：金发女孩（斜率不健康时降分）
+      - 增长 OK + 通胀不高 + 有压力：风险规避（压力环境不可能是 RISK_ON）
+      - 增长 OK + 通胀高：无压力=过热，有压力=滞胀
+      - 增长弱 + 通胀高：滞胀（有压力 3 分，无压力 2 分）
+      - 增长弱 + 通胀不高 + 有压力：风险规避
+      - 增长弱 + 通胀不高 + 无压力：复苏（政策利率偏低 5 分，否则 3 分）
+      - 核心信号全为中性：UNKNOWN（数据不足以判断）
+    """
     growth_ok = scores.get("CFNAI", 0) == 1
     inflation_high = scores.get("CPI", 0) == -1
     stress = scores.get("VIXCLS", 0) == -1 or scores.get("BAMLC0A4CBBB", 0) == -1
     slope_ok = scores.get("slope", 0) == 1
 
-    if growth_ok and not inflation_high and not stress and slope_ok:
-        return "GOLDILOCKS", 10
+    core = [scores.get(k, 0) for k in ("CFNAI", "CPI", "FEDFUNDS", "VIXCLS", "BAMLC0A4CBBB")]
+    if all(v == 0 for v in core):
+        return "UNKNOWN", 0
+
+    if growth_ok and not inflation_high and not stress:
+        return ("GOLDILOCKS", 10) if slope_ok else ("GOLDILOCKS", 8)
     if growth_ok and not inflation_high and stress:
-        return "RISK_ON", 7
+        return "RISK_OFF", 4
     if growth_ok and inflation_high and not stress:
         return "OVERHEAT", 6
     if growth_ok and inflation_high and stress:
         return "STAGFLATION", 4
-    if not growth_ok and inflation_high and stress:
-        return "STAGFLATION", 3
+    if not growth_ok and inflation_high:
+        return ("STAGFLATION", 3) if stress else ("STAGFLATION", 2)
     if not growth_ok and not inflation_high and stress:
         return "RISK_OFF", 2
-    if scores.get("CFNAI", 0) == 0 and scores.get("FEDFUNDS", 0) == 1 and not stress:
+    if scores.get("FEDFUNDS", 0) == 1:
         return "RECOVERY", 5
-    return "UNKNOWN", 0
+    return "RECOVERY", 3
 
 
 def compute_confidence(scores: dict, score_val: int, completeness: float = 1.0) -> int:
@@ -173,13 +193,31 @@ def get_month_ends(start: str, end: str) -> list[str]:
     return dates
 
 
-def price_at(prices: dict, date: str) -> float | None:
-    """获取 <= date 的最新价格"""
-    sorted_dates = sorted(prices.keys())
-    for d in reversed(sorted_dates):
-        if d <= date:
-            return prices[d]
-    return None
+class PriceSeries:
+    """价格序列：按日期二分查找，并限制最大滞后天数。"""
+
+    def __init__(self, prices: dict):
+        self.dates = sorted(prices.keys())
+        self.map = prices
+
+    def on_or_before(self, date: str, max_lag_days: int = 7) -> float | None:
+        i = bisect_right(self.dates, date) - 1
+        if i < 0:
+            return None
+        d = self.dates[i]
+        lag = (datetime.strptime(date, "%Y-%m-%d") - datetime.strptime(d, "%Y-%m-%d")).days
+        if max_lag_days is not None and lag > max_lag_days:
+            return None
+        return self.map[d]
+
+
+def price_at(prices: dict, date: str, max_lag_days: int = 7) -> float | None:
+    """获取 <= date 且滞后不超过 max_lag_days 的最近价格。
+
+    旧实现只返回 <= date 的最后一条，前瞻日期超出数据末尾时会拿到最后价格，
+    把「尚未到期」算成 0 收益；现在超窗直接返回 None。
+    """
+    return PriceSeries(prices).on_or_before(date, max_lag_days)
 
 
 def add_months(date_str: str, months: int) -> str:
@@ -214,11 +252,12 @@ def sync_backtest(years: int = 10):
     # 2. 获取所有月末日期
     month_ends = get_month_ends(start_date, end_date)
     log.info(f"待计算月末: {len(month_ends)} 个")
+    sp_series = PriceSeries(sp500)
 
     # 3. 逐月计算体制
     snapshots = []
     for me in month_ends:
-        sp_price = price_at(sp500, me)
+        sp_price = sp_series.on_or_before(me, 7)
         if sp_price is None:
             continue
 
@@ -264,11 +303,11 @@ def sync_backtest(years: int = 10):
         regime, score = decide_regime(scores)
         confidence = compute_confidence(scores, score, present / len(vals))
 
-        # 前向收益
+        # 前向收益（未到期或数据不足记 None，不用最后价格硬凑 0 收益）
         fwd = {}
         for m in [1, 3, 6, 12]:
             fwd_date = add_months(me, m)
-            fwd_price = price_at(sp500, fwd_date)
+            fwd_price = sp_series.on_or_before(fwd_date, 7)
             if fwd_price and fwd_price > 0:
                 fwd[m] = round(fwd_price / sp_price - 1, 6)
             else:
@@ -322,11 +361,11 @@ def _compute_and_upsert_summaries(snapshots: list, start_date: str, end_date: st
 
         def avg(field):
             vals = [s[field] for s in snaps if s[field] is not None]
-            return round(sum(vals) / len(vals), 6) if vals else 0
+            return round(sum(vals) / len(vals), 6) if vals else None
 
         def win_rate(field):
             vals = [s[field] for s in snaps if s[field] is not None]
-            return round(sum(1 for v in vals if v > 0) / len(vals), 3) if vals else 0
+            return round(sum(1 for v in vals if v > 0) / len(vals), 3) if vals else None
 
         summaries.append({
             "period_start": start_date, "period_end": end_date,
@@ -357,16 +396,17 @@ def _compute_and_upsert_index_summaries(snapshots: list, start_date: str, end_da
             log.warning(f"  指数 {symbol} 无价格数据，跳过指数回测")
             continue
 
+        pseries = PriceSeries(prices)
         by_regime = defaultdict(list)
         for s in snapshots:
             me = s["date"]
-            px = price_at(prices, me)
+            px = pseries.on_or_before(me, 7)
             if not px or px <= 0:
                 continue
             fwd = {}
             for m in [1, 3, 6, 12]:
                 fd = add_months(me, m)
-                fp = price_at(prices, fd)
+                fp = pseries.on_or_before(fd, 7)
                 fwd[m] = round(fp / px - 1, 6) if fp and fp > 0 else None
             item = {**s, "fwd": fwd}
             by_regime[s["regime"]].append(item)
@@ -379,11 +419,11 @@ def _compute_and_upsert_index_summaries(snapshots: list, start_date: str, end_da
 
             def avg(key):
                 vals = [x["fwd"][key] for x in snaps if x["fwd"][key] is not None]
-                return round(sum(vals) / len(vals), 6) if vals else 0
+                return round(sum(vals) / len(vals), 6) if vals else None
 
             def win_rate(key):
                 vals = [x["fwd"][key] for x in snaps if x["fwd"][key] is not None]
-                return round(sum(1 for v in vals if v > 0) / len(vals), 3) if vals else 0
+                return round(sum(1 for v in vals if v > 0) / len(vals), 3) if vals else None
 
             rows.append({
                 "period_start": start_date, "period_end": end_date,
