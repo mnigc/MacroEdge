@@ -9,7 +9,6 @@ export const TERMS: Record<string, string> = {
   // 品牌与站点
   '经济说明书': 'Economy Manual',
   '专业站': 'Research station',
-  '专业站矩阵': 'Research Stations',
   '组合信号板': 'Composite Signal Board',
   '宏观信号板': 'Macro Signal Board',
   '每周摘要': 'Weekly Digest',

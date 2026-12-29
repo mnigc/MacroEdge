@@ -49,7 +49,6 @@ export const zh: Record<string, string> = {
   'freshness.empty': '暂无记录',
 
   'stations.barAria': '专业站导航',
-  'stations.gridAria': '同属经济说明书的专业站',
   'stations.fallback1': '主站 · 数据研究',
   'stations.fallback2': '个人投资平台 · MacroInvest',
   'stations.fallback3': 'A 股短线终端',

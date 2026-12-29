@@ -49,7 +49,6 @@ export const en: Record<string, string> = {
   'freshness.empty': 'No records',
 
   'stations.barAria': 'Research stations',
-  'stations.gridAria': 'Research stations of Economy Manual',
   'stations.fallback1': 'Economy Manual · Data Hub',
   'stations.fallback2': 'MacroInvest · Portfolio Terminal',
   'stations.fallback3': 'A-Share Terminal',

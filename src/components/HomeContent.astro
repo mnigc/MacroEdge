@@ -1,5 +1,5 @@
 ---
-// 首页正文（中英共用）：数据首屏 + 三步导读 + 数据与方法 + 专业站矩阵。
+// 首页正文（中英共用）：数据首屏 + 三步导读 + 数据与方法。
 // SEO 元数据与 <Layout> 由各语言页面包装器负责。
 import HomePulse from './home/HomePulse'
 import '../styles/home.css'
@@ -150,15 +150,5 @@ const boundaryParts = t(lang, 'home.boundary.body').split('{method}')
         <a href="https://t.me/daily_econ_data" target="_blank" rel="noopener">{t(lang, 'home.boundary.tgLink')}</a>
       </p>
     </div>
-  </section>
-
-  <section aria-label={lang === 'en' ? 'Research stations' : '专业站矩阵'} class="mt-8">
-    <em-stations current="macroedge" lang={lang} mode="grid">
-      <nav aria-label={t(lang, 'stations.gridAria')} class="flex flex-wrap gap-3 text-xs">
-        <a href={lang === 'en' ? 'https://soulcreator.cn/en/data/' : 'https://soulcreator.cn/zh/data/'} target="_blank" rel="noopener">{t(lang, 'stations.fallback1')}</a>
-        <a href="https://macroinvest.soulcreator.cn" target="_blank" rel="noopener">{t(lang, 'stations.fallback2')}</a>
-        <a href="https://soulcreator.cn/zh/data/a-share-terminal/" target="_blank" rel="noopener">{t(lang, 'stations.fallback3')}</a>
-      </nav>
-    </em-stations>
   </section>
 </div>
