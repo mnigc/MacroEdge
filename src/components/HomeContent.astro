@@ -16,12 +16,11 @@ const zhLinks = {
   s2: ['/indicators', '/indicators/global-liquidity', '/signals/regime', '/analysis/credit-stress'],
   s3: ['/signals/gold', '/analysis/yield-curve', '/analysis/inflation-anchor', '/analysis/cross-asset', '/analysis/macro-consensus', '/analysis'],
 }
-const enLinks = {
-  s1: ['/en/method#consensus', '/en/method#limits'],
-  s2: ['/en/method#liquidity', '/en/method#regime', '/en/method#curve-credit', '/en/method#inflation-anchor'],
-  s3: ['/en/method#gold', '/en/method#curve-credit', '/en/method#cpi', '/en/method#commodities', '/en/method#nowcast', '/en/method'],
+const links = {
+  s1: zhLinks.s1.map((href) => localizedPath(href, lang)),
+  s2: zhLinks.s2.map((href) => localizedPath(href, lang)),
+  s3: zhLinks.s3.map((href) => localizedPath(href, lang)),
 }
-const links = lang === 'en' ? enLinks : zhLinks
 
 const steps = [
   {
@@ -64,8 +63,8 @@ const facts = [1, 2, 3, 4].map((i) => ({
   v: t(lang, `home.facts.v${i}`),
 }))
 
-const heroPrimary = localizedPath('/method', lang)
-const heroSecondary = '/signal-board'
+const heroPrimary = localizedPath('/signal-board', lang)
+const heroSecondary = localizedPath('/method', lang)
 const backHome = lang === 'zh' ? 'https://soulcreator.cn/zh/' : 'https://soulcreator.cn/en/'
 const boundaryParts = t(lang, 'home.boundary.body').split('{method}')
 ---

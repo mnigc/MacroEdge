@@ -3,7 +3,7 @@
 """同步美股四大指数历史数据，供宏观体制回测与指数对比图使用。
 
 数据源: stooq.com（首选）→ Yahoo Finance（yfinance）→ Yahoo Finance（curl_cffi）
-写入表: assets (注册), asset_prices (日线)
+输出: public/data/assets/<SAFE_SYMBOL>.json（日线）
 用法:
     python3 sync_indexes.py            # 同步全部指数
     python3 sync_indexes.py ^IXIC      # 同步单个指数
@@ -17,8 +17,8 @@ import pandas as pd
 
 from sync_base import (
     SyncError,
-    _setup_logger, get_conn, write_sync_log, with_retry,
-    bulk_upsert, drop_unsettled_today,
+    _setup_logger, write_sync_log, with_retry,
+    upsert_asset_prices, drop_unsettled_today,
 )
 
 log = _setup_logger("sync_indexes")
@@ -36,37 +36,8 @@ YAHOO_MAX_RETRY = 4
 
 
 def ensure_asset(symbol, name_zh, name_en, sub_category="股票指数"):
-    """注册指数资产，返回 asset_id"""
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id FROM asset_categories WHERE code = 'index'")
-            row = cur.fetchone()
-            if row:
-                cat_id = row["id"]
-            else:
-                cur.execute(
-                    "INSERT INTO asset_categories (code, name_zh, name_en, sort_order) "
-                    "VALUES (%s, %s, %s, %s)",
-                    ("index", "指数", "Index", 10)
-                )
-                conn.commit()
-                cur.execute("SELECT id FROM asset_categories WHERE code = 'index'")
-                cat_id = cur.fetchone()["id"]
-
-            cur.execute("SELECT id FROM assets WHERE symbol = %s", (symbol,))
-            row = cur.fetchone()
-            if row:
-                return row["id"]
-
-            cur.execute(
-                "INSERT INTO assets (symbol, name_zh, name_en, category_id, sub_category, "
-                "exchange, currency) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (symbol, name_zh, name_en, cat_id, sub_category, "NYSE", "USD")
-            )
-            conn.commit()
-            log.info("注册新资产: %s (%s, sub=%s)", symbol, name_zh, sub_category)
-            cur.execute("SELECT id FROM assets WHERE symbol = %s", (symbol,))
-            return cur.fetchone()["id"]
+    """指数以符号作为文件键，无需注册资产表。"""
+    return symbol
 
 
 def _fetch_via_yfinance(symbol, start):
@@ -213,26 +184,16 @@ def fetch_index_history(symbol, stooq_symbol, start):
     return drop_unsettled_today(rows)
 
 
-def upsert_prices(asset_id, rows):
-    """批量写入 asset_prices"""
-    if not rows:
-        return 0
-    payload = [(asset_id, d, v) for d, v in rows]
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            return bulk_upsert(
-                conn, cur, "asset_prices",
-                ["asset_id", "trade_date", "close_price"],
-                payload, ["asset_id", "trade_date"], ["close_price"]
-            )
+def upsert_prices(symbol, rows):
+    """批量写入 assets/<SAFE_SYMBOL>.json"""
+    return upsert_asset_prices(symbol, rows)
 
 
 def sync_one(symbol, name_zh, name_en, start, stooq_symbol, sub_category="股票指数"):
     """同步单个指数，返回写入行数"""
-    asset_id = ensure_asset(symbol, name_zh, name_en, sub_category=sub_category)
-    log.info("asset_id(%s) = %d", symbol, asset_id)
+    key = ensure_asset(symbol, name_zh, name_en, sub_category=sub_category)
     rows = fetch_index_history(symbol, stooq_symbol, start)
-    return asset_id, upsert_prices(asset_id, rows)
+    return key, upsert_prices(key, rows)
 
 
 def main():

@@ -1,6 +1,6 @@
 export const prerender = false;
 
-import { query } from '../../../lib/db';
+import { loadIndicatorMeta } from '../../../lib/data';
 import { withCache } from '../../../lib/cache';
 import { toDateStr } from '../../../lib/date';
 import { loadSeries } from '../../../lib/series';
@@ -64,14 +64,7 @@ export const GET = withCache(async () => {
       data: results[i].map((p) => ({ date: p.date, value: p.value })),
     }));
 
-    const meta = await query<any>(
-      `SELECT i.code, i.unit, i.frequency, max(d.period_date) AS last_update
-       FROM indicators i
-       LEFT JOIN indicator_data d ON d.indicator_id = i.id
-       WHERE i.code IN (${CODES.map(() => '?').join(',')})
-       GROUP BY i.code, i.unit, i.frequency`,
-      CODES.map((c) => c.code),
-    );
+    const meta = await loadIndicatorMeta(CODES.map((c) => c.code));
     for (const s of series) {
       const m = meta.find((r: any) => r.code === s.code);
       if (m) {

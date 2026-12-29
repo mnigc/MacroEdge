@@ -17,7 +17,7 @@
   GDP」的方法论家族，作为「第二源对照」仍然有意义。**绝不**把 STLENI 标注为
   「NY Fed」——前端显示「圣路易斯联储 ENI」。
 
-写入表：nowcast_snapshots（首次同步时自建），data_sync_logs
+输出：public/data/tables/nowcast_snapshots.json、data_sync_logs.json
 
 失败口径：任一源失败会记入 data_sync_logs 并在 main 末尾抛 SyncError，
 让 run_sync / CI 以退出码感知（此前只记 warning，失败被静默吞掉）。
@@ -32,40 +32,14 @@ from datetime import date, datetime
 import requests
 
 from sync_base import (
-    _setup_logger, get_conn, write_sync_log, with_retry, patch_cn_proxy,
-    SyncError,
+    _setup_logger, write_sync_log, with_retry, patch_cn_proxy,
+    save_table, SyncError,
 )
 from indicators import sync_indicators
 
 
 patch_cn_proxy()
 log = _setup_logger("sync_nowcast")
-
-
-# =====================================================================
-# 表结构（首次同步时自建）
-# =====================================================================
-DDL = """
-CREATE TABLE IF NOT EXISTS nowcast_snapshots (
-    id BIGSERIAL PRIMARY KEY,
-    source VARCHAR(20) NOT NULL,
-    snapshot_date DATE NOT NULL,
-    gdp_value NUMERIC(10, 4),
-    raw_payload JSONB,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT uk_nowcast_source_date UNIQUE (source, snapshot_date)
-);
-CREATE INDEX IF NOT EXISTS idx_nowcast_source_date
-    ON nowcast_snapshots (source, snapshot_date);
-"""
-
-
-def ensure_tables():
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(DDL)
-        conn.commit()
-    log.info("nowcast_snapshots 表结构已确认")
 
 
 # =====================================================================
@@ -111,36 +85,17 @@ def fetch_fred_observations(series_id, limit=300):
 def _upsert(source, rows):
     if not rows:
         return 0
-    sql = (
-        "INSERT INTO nowcast_snapshots "
-        "(source, snapshot_date, gdp_value, raw_payload) "
-        "VALUES (%s, %s, %s, %s) "
-        "ON CONFLICT (source, snapshot_date) DO UPDATE SET "
-        "gdp_value = EXCLUDED.gdp_value, "
-        "raw_payload = EXCLUDED.raw_payload, "
-        "updated_at = now()"
-    )
-    n = 0
-    failed = 0
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            for d, v, payload in rows:
-                # 单行失败会中止整个事务：不用 SAVEPOINT 的话，后续所有行都会
-                # 抛 InFailedSqlTransaction，且 commit 时把之前"成功"的行一并回滚，
-                # 造成日志计数虚报、库里 0 行
-                cur.execute("SAVEPOINT nowcast_row")
-                try:
-                    cur.execute(sql, (source, d, v, json.dumps(payload)))
-                    cur.execute("RELEASE SAVEPOINT nowcast_row")
-                    n += 1
-                except Exception as e:
-                    cur.execute("ROLLBACK TO SAVEPOINT nowcast_row")
-                    failed += 1
-                    log.warning("写入 %s/%s 失败: %s", source, d, e)
-        conn.commit()
-    if failed:
-        raise RuntimeError("nowcast %s 有 %d 行写入失败" % (source, failed))
-    return n
+    records = [
+        {
+            "source": source,
+            "snapshotDate": str(d)[:10],
+            "gdpValue": float(v),
+            "rawPayload": payload,
+        }
+        for d, v, payload in rows
+    ]
+    save_table("nowcast_snapshots", records, ["source", "snapshotDate"])
+    return len(records)
 
 
 def sync_one(source_label, fred_series):
@@ -169,8 +124,6 @@ def sync_one(source_label, fred_series):
 def main():
     log.info("=" * 60)
     log.info("开始同步: Nowcast（GDPNow + St. Louis Fed ENI via FRED）")
-
-    ensure_tables()
 
     total = 0
     errors = []

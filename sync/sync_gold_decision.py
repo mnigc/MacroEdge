@@ -12,7 +12,7 @@
   - 今日金价:   gold-api.com（source=gold-api）
   - DXY:        Yahoo Finance（DX-Y.NYB）
   - DFII10/T10YIE: FRED（走 indicators 注册表）
-写入表: gold_price_history, asset_prices, assets, indicators, indicator_data, data_sync_logs
+输出: public/data/gold_price_history.json, assets/, indicators.json, series/, tables/data_sync_logs.json
 用法:
     python3 sync_gold_decision.py
 """
@@ -27,8 +27,8 @@ import yfinance as yf
 
 from sync_base import (
     SyncError,
-    _setup_logger, get_conn, write_sync_log, with_retry, safe_dec, bulk_upsert,
-    drop_unsettled_today,
+    _setup_logger, write_sync_log, with_retry, safe_dec,
+    drop_unsettled_today, upsert_gold_history, upsert_asset_prices,
 )
 from indicators import sync_indicators
 
@@ -45,27 +45,6 @@ DXY_START = "2010-01-01"
 
 GOLD_API_URL = "https://api.gold-api.com/price/XAU"
 HTTP_TIMEOUT = 30
-
-
-# =====================================================================
-# 建表
-# =====================================================================
-def ensure_tables():
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS gold_price_history (
-                    id BIGSERIAL PRIMARY KEY,
-                    source VARCHAR(40) NOT NULL,
-                    currency VARCHAR(10) NOT NULL DEFAULT 'USD',
-                    unit VARCHAR(20) NOT NULL DEFAULT 'OZ',
-                    price_date DATE NOT NULL,
-                    close_price NUMERIC(18,4) NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-                    CONSTRAINT uk_gold_price_source_date UNIQUE (source, price_date)
-                )
-            """)
-        conn.commit()
 
 
 # =====================================================================
@@ -230,32 +209,8 @@ def fetch_gold_history():
 
 
 def ensure_dxy_asset():
-    """注册 DXY 资产，返回 asset_id"""
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id FROM asset_categories WHERE code = 'fx'")
-            row = cur.fetchone()
-            if row:
-                cat_id = row["id"]
-            else:
-                cur.execute(
-                    "INSERT INTO asset_categories (code, name_zh, name_en, sort_order) "
-                    "VALUES (%s, %s, %s, %s)", ("fx", "外汇", "Forex", 5))
-                conn.commit()
-                cur.execute("SELECT id FROM asset_categories WHERE code = 'fx'")
-                cat_id = cur.fetchone()["id"]
-            cur.execute("SELECT id FROM assets WHERE symbol = %s", (DXY_SYMBOL,))
-            row = cur.fetchone()
-            if row:
-                return row["id"]
-            cur.execute(
-                "INSERT INTO assets (symbol, name_zh, name_en, category_id, sub_category, "
-                "exchange, currency) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (DXY_SYMBOL, "美元指数", "US Dollar Index", cat_id, "外汇", "FOREX", "USD"))
-            conn.commit()
-            log.info("注册新资产: %s (美元指数)", DXY_SYMBOL)
-            cur.execute("SELECT id FROM assets WHERE symbol = %s", (DXY_SYMBOL,))
-            return cur.fetchone()["id"]
+    """DXY 以符号作为文件键，无需注册资产表。"""
+    return DXY_SYMBOL
 
 
 def fetch_dxy_history():
@@ -271,27 +226,11 @@ def fetch_dxy_history():
 # 写入
 # =====================================================================
 def upsert_prices(rows, source):
-    if not rows:
-        return 0
-    payload = [(source, "USD", "OZ", d, v) for d, v in rows]
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            return bulk_upsert(
-                conn, cur, "gold_price_history",
-                ["source", "currency", "unit", "price_date", "close_price"],
-                payload, ["source", "price_date"], ["close_price"])
+    return upsert_gold_history(rows, source)
 
 
-def upsert_dxy(asset_id, rows):
-    if not rows:
-        return 0
-    payload = [(asset_id, d, v) for d, v in rows]
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            return bulk_upsert(
-                conn, cur, "asset_prices",
-                ["asset_id", "trade_date", "close_price"],
-                payload, ["asset_id", "trade_date"], ["close_price"])
+def upsert_dxy(symbol, rows):
+    return upsert_asset_prices(symbol, rows)
 
 
 # =====================================================================
@@ -299,7 +238,6 @@ def main():
     log.info("=" * 60)
     log.info("开始同步展示模块数据: 黄金决策")
 
-    ensure_tables()
     total = 0
     errors = []
 

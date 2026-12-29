@@ -10,7 +10,7 @@
 5. 宏观信号一致性评分
 
 数据源: FRED API
-写入表: indicators, indicator_data, data_sync_logs
+输出: public/data/indicators.json, series/, tables/data_sync_logs.json
 用法:
     python3 sync_macro_analysis.py
 """

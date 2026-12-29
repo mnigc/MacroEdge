@@ -1,6 +1,6 @@
 export const prerender = false;
 
-import { query } from '../../../lib/db';
+import { loadTable } from '../../../lib/data';
 import { withCache } from '../../../lib/cache';
 import { toDateStr } from '../../../lib/date';
 import type { NowcastResponse } from '../../../lib/core';
@@ -24,13 +24,14 @@ import type { NowcastResponse } from '../../../lib/core';
  */
 export const GET = withCache(async () => {
   try {
-    const rows = await query<any>(
-      `SELECT source, snapshot_date, gdp_value
-       FROM nowcast_snapshots
-       WHERE source IN ('GDPNow', 'NYFed')
-         AND gdp_value IS NOT NULL
-       ORDER BY source, snapshot_date`,
-    );
+    const all = await loadTable<any>('nowcast_snapshots');
+    const rows = all
+      .filter((r) => ['GDPNow', 'NYFed'].includes(r.source) && r.gdpValue != null)
+      .sort((a, b) =>
+        String(a.source).localeCompare(String(b.source)) ||
+        String(a.snapshotDate).localeCompare(String(b.snapshotDate)),
+      )
+      .map((r) => ({ source: r.source, snapshot_date: r.snapshotDate, gdp_value: r.gdpValue }));
 
     const gdpNow: { date: string; value: number | null }[] = [];
     const nyFed: { date: string; value: number | null }[] = [];

@@ -1,6 +1,6 @@
 export const prerender = false
 
-import { query, queryOne } from '../../../lib/db'
+import { loadSeries } from '../../../lib/data'
 import { withCache } from '../../../lib/cache'
 import { toDateStr } from '../../../lib/date'
 import type { RegimeType, RegimeSignal } from '../../../lib/core'
@@ -23,18 +23,14 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v))
 }
 
-// 注意：这里不做子查询级 try/catch。查询成功但无记录时返回 null/[]（视为该序列真实缺失），
-// 而连接失败 / SQL 报错必须抛给外层返回 500 + x-db-failed——否则「DATABASE_URL 丢失」会被
-// 伪装成 HTTP 200 的全缺失响应，进而被 CDN / 边缘缓存钉住数十分钟。
-async function valAtDate(code: string, asOf: string, region: string = 'US'): Promise<number | null> {
-  const row = await queryOne<any>(
-    `SELECT d.value FROM indicator_data d
-     JOIN indicators i ON i.id = d.indicator_id
-     WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
-     ORDER BY d.period_date DESC LIMIT 1`,
-    [code, region, asOf]
-  )
-  return row ? Number(row.value) : null
+// 注意：不做子查询级 try/catch。数据文件读取失败必须抛给外层返回 500 + x-db-failed，
+// 否则会被伪装成 HTTP 200 的全缺失响应，进而被 CDN / 边缘缓存钉住数十分钟。
+async function valAtDate(code: string, asOf: string, _region: string = 'US'): Promise<number | null> {
+  const rows = await loadSeries(code, 0)
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i].date <= asOf) return rows[i].value
+  }
+  return null
 }
 
 async function sparklineData(code: string, months: number = 12): Promise<{ date: string; value: number }[]> {
@@ -43,39 +39,29 @@ async function sparklineData(code: string, months: number = 12): Promise<{ date:
   // 按时间窗取数而非 LIMIT 行数：日频与月频序列「12 个月」对应的行数差一个量级
   const since = new Date()
   since.setMonth(since.getMonth() - months)
-  const rows = await query<any>(
-    `SELECT d.period_date, d.value FROM indicator_data d
-     JOIN indicators i ON i.id = d.indicator_id
-     WHERE i.code = ? AND i.region = 'US' AND d.value IS NOT NULL AND d.period_date >= ?
-     ORDER BY d.period_date DESC`,
-    [fredCode, toDateStr(since)]
-  )
-  return rows.reverse().map((r: any) => ({
-    date: toDateStr(r.period_date),
-    value: Number(r.value),
-  }))
+  const sinceStr = toDateStr(since)
+  const rows = await loadSeries(fredCode, 0)
+  return rows.filter((r) => r.date >= sinceStr)
 }
 
 // 「一年前」基期的最大允许偏差：月频序列发布常滞后数周，超窗视为基期缺失
 const YoY_WINDOW_DAYS = 45
 
-async function yoyAtDate(code: string, asOf: string, region: string = 'US'): Promise<number | null> {
-  const rows = await query<any>(
-    `SELECT d.period_date, d.value FROM indicator_data d
-     JOIN indicators i ON i.id = d.indicator_id
-     WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
-     ORDER BY d.period_date DESC LIMIT 24`,
-    [code, region, asOf]
-  )
-  if (!rows || rows.length < 2) return null
-  const current = Number(rows[0].value)
-  const asOfMs = new Date(toDateStr(rows[0].period_date)).getTime()
+async function yoyAtDate(code: string, asOf: string, _region: string = 'US'): Promise<number | null> {
+  const rows = await loadSeries(code, 0)
+  const recent: { date: string; value: number }[] = []
+  for (let i = rows.length - 1; i >= 0 && recent.length < 24; i--) {
+    if (rows[i].date <= asOf) recent.push(rows[i])
+  }
+  if (recent.length < 2) return null
+  const current = recent[0].value
+  const asOfMs = new Date(recent[0].date).getTime()
   const yearAgoTargetMs = asOfMs - 365.25 * 24 * 3600 * 1000
   let yearAgo: number | null = null
   let minDiff = Number.POSITIVE_INFINITY
-  for (const r of rows) {
-    const diff = Math.abs(new Date(toDateStr(r.period_date)).getTime() - yearAgoTargetMs)
-    if (diff < minDiff) { minDiff = diff; yearAgo = Number(r.value) }
+  for (const r of recent) {
+    const diff = Math.abs(new Date(r.date).getTime() - yearAgoTargetMs)
+    if (diff < minDiff) { minDiff = diff; yearAgo = r.value }
   }
   // 基期距「一年前」过远（序列历史不足或断档）→ 不产出失真的同比
   if (yearAgo == null || yearAgo === 0 || minDiff > YoY_WINDOW_DAYS * 24 * 3600 * 1000) return null
@@ -111,8 +97,7 @@ const LABELS: Record<RegimeType, string> = {
 async function detectRegime(asOf?: string) {
   const asOfDate = asOf ?? new Date().toISOString().slice(0, 10)
 
-  // 全部 16 个查询互相独立，一次性并行发出（Neon WebSocket 每查询一个往返，
-  // 串行链在冷启动时会线性放大首屏延迟）
+  // 各序列读取互相独立，一次性并行发出（isolate 级缓存共享，冷启动只读一次文件）
   const [cfnai, cpi, fedfunds, dgs10, dgs2, t10yie, vix, bbb, dfii10,
     sparkCfnai, sparkCpi, sparkFedfunds, sparkT10yie, sparkVix, sparkBbb, sparkDfii10] = await Promise.all([
     valAtDate('CFNAI', asOfDate, 'US'),

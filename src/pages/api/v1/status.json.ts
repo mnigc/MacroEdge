@@ -1,6 +1,6 @@
 export const prerender = false
 
-import { query } from '../../../lib/db'
+import { loadTable } from '../../../lib/data'
 import { withCache } from '../../../lib/cache'
 
 export const GET = withCache(async () => {
@@ -8,10 +8,11 @@ export const GET = withCache(async () => {
     // 数据新鲜度自检：只暴露顶栏 DataFreshness 组件用到的最近同步记录
     // （sync_type / status / finished_at）。内部指标清单、资产清单、
     // 记录数等运维细节不再对外公开。
-    const lastSync = await query(
-      `SELECT sync_type, status, finished_at
-       FROM data_sync_logs ORDER BY finished_at DESC LIMIT 20`
-    )
+    const logs = await loadTable<any>('data_sync_logs')
+    const lastSync = logs
+      .slice(-20)
+      .reverse()
+      .map((r) => ({ sync_type: r.syncType, status: r.status, finished_at: r.finishedAt }))
 
     return new Response(
       JSON.stringify({

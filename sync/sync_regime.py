@@ -7,7 +7,7 @@
 风险异常在此基础上做阈值告警。
 
 数据源: FRED
-写入表: indicators, indicator_data, data_sync_logs
+输出: public/data/indicators.json, series/, tables/data_sync_logs.json
 用法:
     python3 sync_regime.py           # 增量
     python3 sync_regime.py --full    # 全量回补

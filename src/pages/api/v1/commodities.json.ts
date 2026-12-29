@@ -1,6 +1,6 @@
 export const prerender = false;
 
-import { query } from '../../../lib/db';
+import { loadGoldHistory, loadIndicatorMeta } from '../../../lib/data';
 import { withCache } from '../../../lib/cache';
 import { toDateStr } from '../../../lib/date';
 import { loadSeries } from '../../../lib/series';
@@ -29,18 +29,19 @@ const CODES: { code: CommodityCode; zh: string; en: string }[] = [
  * 也避免了 DISTINCT ON 需要写死源优先级的问题。
  */
 async function loadGold(limitDays = 1825): Promise<{ date: string; value: number }[]> {
-  const rows = await query<any>(
-    `SELECT price_date, AVG(close_price) AS value
-     FROM gold_price_history
-     WHERE currency = 'USD' AND unit = 'OZ'
-       AND source IN ('yfinance', 'gold-api', 'LOCAL-XLSX', 'FRED')
-     GROUP BY price_date
-     ORDER BY price_date DESC LIMIT ?`,
-    [limitDays],
-  );
-  return rows
-    .map((r: any) => ({ date: toDateStr(r.price_date), value: Number(r.value) }))
-    .reverse();
+  const rows = await loadGoldHistory();
+  const byDate = new Map<string, number[]>();
+  for (const r of rows) {
+    if (r.currency !== 'USD' || r.unit !== 'OZ') continue;
+    if (!['yfinance', 'gold-api', 'LOCAL-XLSX', 'FRED'].includes(r.source)) continue;
+    const d = String(r.date).slice(0, 10);
+    if (!byDate.has(d)) byDate.set(d, []);
+    byDate.get(d)!.push(Number(r.close));
+  }
+  return Array.from(byDate.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-limitDays)
+    .map(([date, vals]) => ({ date, value: vals.reduce((s, v) => s + v, 0) / vals.length }));
 }
 
 export const GET = withCache(async () => {
@@ -59,14 +60,7 @@ export const GET = withCache(async () => {
       data: results[i].map((p) => ({ date: p.date, value: p.value })),
     }));
 
-    const meta = await query<any>(
-      `SELECT i.code, i.unit, i.frequency, max(d.period_date) AS last_update
-       FROM indicators i
-       LEFT JOIN indicator_data d ON d.indicator_id = i.id
-       WHERE i.code IN (${CODES.map(() => '?').join(',')})
-       GROUP BY i.code, i.unit, i.frequency`,
-      CODES.map((c) => c.code),
-    );
+    const meta = await loadIndicatorMeta(CODES.map((c) => c.code));
     for (const s of series) {
       const m = meta.find((r: any) => r.code === s.code);
       if (m) {

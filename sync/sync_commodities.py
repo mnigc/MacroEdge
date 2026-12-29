@@ -9,7 +9,7 @@
 能源涨而金属跌多为供给冲击，全线下跌则是需求收缩。
 
 数据源: FRED
-写入表: indicators, indicator_data, data_sync_logs
+输出: public/data/indicators.json, series/, tables/data_sync_logs.json
 用法:
     python3 sync_commodities.py           # 增量
     python3 sync_commodities.py --full    # 全量回补

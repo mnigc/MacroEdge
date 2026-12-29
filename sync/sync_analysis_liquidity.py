@@ -359,7 +359,7 @@ def sync():
         valid_from = latest["date"]
         upsert_analysis_result(conn, ENDPOINT, valid_from, data)
         log.info(
-            "写入 analysis_results[%s]: valid_from=%s, regime=%s, z=%.2f, pct=%.0f%%",
+            "写入预计算结果 [%s]: valid_from=%s, regime=%s, z=%.2f, pct=%.0f%%",
             ENDPOINT, valid_from, regime, cur_z or 0, cur_pct or 0,
         )
         write_sync_log("analysis_liquidity", "success", 1, "", ENDPOINT)

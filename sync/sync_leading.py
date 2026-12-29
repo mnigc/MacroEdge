@@ -11,7 +11,7 @@ Sahm Rule 衰退信号不在此入库，由 API 层用 UNRATE 单序列现算（
 核心资本品订单（NEWORDER）+ 产能利用率（TCU）+ 工业产出指数（INDPRO）。
 
 数据源: FRED
-写入表: indicators, indicator_data, data_sync_logs
+输出: public/data/indicators.json, series/, tables/data_sync_logs.json
 用法:
     python3 sync_leading.py           # 增量
     python3 sync_leading.py --full    # 全量回补

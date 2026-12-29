@@ -6,8 +6,8 @@
 ```
 sync/
 ├── indicators.py            # 指标注册表 + 同步引擎（FRED）
-├── sync_base.py             # 连接、日志、重试、MySQL→PostgreSQL SQL 适配、批量 UPSERT
-│                            #   + upsert_analysis_result()（预计算 payload 写入，含 NaN 清理）
+├── sync_base.py             # 静态 JSON 存储层（原子写入、按日期增量合并、manifest 生成）
+│                            #   + 只读兼容游标（预计算脚本复用原有取数代码）+ upsert_analysis_result()
 ├── analysis.py              # 统计/相关性/事件研究纯函数（预计算脚本共用）
 ├── run_sync.py              # 统一调度入口（任务清单/顺序的单一事实来源：TASKS / TASK_ORDER）
 ├── # ── 取数层 ──
@@ -21,7 +21,7 @@ sync/
 ├── sync_macro_analysis.py   # 宏观分析交叉数据（FRED）
 ├── sync_nowcast.py          # Nowcast（GDPNow / ENI）
 ├── sync_regime_backtest.py  # 预计算：体制快照 + 多指数×体制回测矩阵
-├── # ── 预计算层（写 analysis_results）──
+├── # ── 预计算层（写 public/data/analysis/）──
 ├── sync_cross_asset.py      # 跨资产相关性矩阵
 ├── sync_macro_consensus.py  # 宏观信号一致性评分
 ├── sync_credit_stress.py    # 信用-利率交叉压力
@@ -35,7 +35,7 @@ sync/
 
 ## 1. 任务与展示模块对应
 
-**取数层**（写 `indicator_data` / `asset_prices` / `gold_price_history` / `regime_snapshots`）：
+**取数层**（写 `series/` / `assets/` / `gold_price_history.json` / `tables/regime_snapshots.json`）：
 
 | 任务 key | 展示模块（页面） | 同步内容 | 数据源 |
 |---|---|---|---|
@@ -50,7 +50,7 @@ sync/
 | `nowcast` | Nowcast | 亚特兰大 GDPNow / 圣路易斯联储 ENI | FRED |
 | `regime_backtest` | 宏观体制回测 | 体制快照 + 多指数×体制回测矩阵 | 读库计算 |
 
-**预计算层**（读上面的结果，算完写 `analysis_results` 表）：
+**预计算层**（读上面的静态 JSON，算完写 `analysis/<ENDPOINT_SAFE>.json`）：
 
 | 任务 key | 展示模块（页面） | 端点 |
 |---|---|---|
@@ -142,18 +142,14 @@ cd /opt/macro
 - **失败提醒**：同步失败时自动开 GitHub issue（避免定时任务静默失败）
 - **手动触发**：Actions 页面 → run workflow → 可随时补跑
 
-需要在仓库 **Settings → Secrets and variables → Actions** 配置两个 secret：
+需要在仓库 **Settings → Secrets and variables → Actions** 配置一个 secret：
 
 | Secret 名称 | 值 |
 | --- | --- |
-| `DATABASE_URL` | Supabase Session Pooler 连接串（同 `.env`） |
 | `FRED_API_KEY` | FRED API Key |
 
-> 说明：金价历史 + DXY 走 Yahoo，需境外网络，故 `gold_decision` 在 GitHub Actions(海外) 跑；
-> 其余国际源（FRED）任务在 1Panel 服务器定时跑。数据库连接已强制走 IPv4。
-
-> ⚠️ 在新环境首次启用前，先在 Supabase 执行 `supabase_schema.sql` 建表
-> （含 `analysis_results`），否则 7 个预计算任务会因表不存在而失败。
+同步完成后 workflow 会把 `public/data/` 提交回 `main`，触发 `deploy.yml` 自动构建并发布。
+无需数据库、无需任何连接串。
 
 ---
 
@@ -180,42 +176,43 @@ cd /opt/macro
 
 ## 5. 故障排查
 
-```sql
--- 查看同步日志
-SELECT sync_type, status, records_count, error_message, finished_at
-FROM data_sync_logs ORDER BY finished_at DESC LIMIT 20;
-```
-
 ```bash
+# 最近同步状态与产物清单
+python -c "import json; m=json.load(open('../public/data/manifest.json')); print(m['generatedAt'], m['latestSyncAt'], m['latestSyncStatus'], m['fileCount'], 'files', m['totalBytes'], 'bytes')"
+
+# 同步日志（最近 20 条）
+python -c "import json; [print(r['syncType'], r['status'], r['finishedAt'], r['errorMessage']) for r in json.load(open('../public/data/tables/data_sync_logs.json'))[-20:][::-1]]"
+
 # 脚本日志
 tail -100 /opt/macro/sync/logs/run_sync_*.log
 tail -100 /opt/macro/sync/logs/sync_gold_decision_*.log
 ```
 
-```sql
--- 数据库自检：每表记录数 / 最新日期（在 Supabase SQL Editor 执行）
-SELECT 'indicator_data' t, count(*) n, max(data_date::text) latest FROM indicator_data
-UNION ALL SELECT 'asset_prices', count(*), max(price_date::text) FROM asset_prices
-UNION ALL SELECT 'analysis_results', count(*), max(valid_from::text) FROM analysis_results
-UNION ALL SELECT 'regime_snapshots', count(*), max(snapshot_date::text) FROM regime_snapshots;
-```
-
 ---
 
-## 6. 数据库配置（Supabase / PostgreSQL）
+## 6. 静态数据目录（无数据库）
 
-1. 在 [supabase_schema.sql](supabase_schema.sql) 全量建表（Supabase Dashboard → SQL Editor 执行一次）。
-2. 复制连接串（Project Settings → Database → Session Pooler）：
-   ```
-   postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
-   ```
-3. 配置环境变量（每个运行终端 export，或写入服务器的 ~/.bashrc / 1Panel 任务环境）：
-   ```bash
-   export DATABASE_URL='postgresql://postgres.xxxx:******@aws-0-*.pooler.supabase.com:5432/postgres'
-   export FRED_API_KEY='<your fred api key>'
-   ```
+同步产物默认写入 `<项目根>/public/data/`，可用 `MACROEDGE_DATA_DIR` 覆盖：
 
-> `sync_base.py` 内含 MySQL→PostgreSQL SQL 适配层（ON DUPLICATE KEY UPDATE → ON CONFLICT 等），脚本无需改动即可运行。
+```
+public/data/
+├── indicators.json                  指标元信息 {"CODE/REGION": {...}}
+├── series/<CODE>.json               指标序列 [{date, value}, ...]
+├── assets/<SAFE_SYMBOL>.json        资产收盘价 [{date, close}, ...]（^GSPC -> _GSPC）
+├── gold_price_history.json          多源金价 [{date, source, currency, unit, close}, ...]
+├── tables/<name>.json               regime_snapshots / *_summaries / nowcast_snapshots / data_sync_logs
+├── analysis/<ENDPOINT_SAFE>.json    预计算结果 {endpoint, payload, computedAt, validFrom, version}
+└── manifest.json                    生成时间、文件清单、最近同步状态
+```
+
+只需配置数据源凭据：
+
+```bash
+export FRED_API_KEY='<your fred api key>'
+```
+
+所有写入通过 `sync_base.py` 的 `write_json()` 原子替换（先写 `.tmp` 再 `os.replace`），
+按主键字段增量合并去重；`run_sync.py --group daily` 结束后自动生成 `manifest.json`。
 
 ---
 

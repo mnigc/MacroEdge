@@ -1,43 +1,40 @@
 #!/usr/bin/env python3
-"""同步脚本公共基础模块（Supabase / PostgreSQL）。
-所有同步脚本统一从这里导入公共组件；连接层自动完成 MySQL → PostgreSQL SQL 适配：
-  - '?' 占位符不受影响（脚本使用 %s）
-  - INSERT ... ON DUPLICATE KEY UPDATE → INSERT ... ON CONFLICT (冲突列) DO UPDATE SET a=EXCLUDED.a, ...
-  - INSERT IGNORE → INSERT ... ON CONFLICT DO NOTHING
-  - VALUES(col) → EXCLUDED.col（PG 兼容）
-数据库连接从环境变量 DATABASE_URL 读取（Supabase 连接串）。
+# -*- coding: utf-8 -*-
+"""同步脚本公共基础模块（静态 JSON 文件存储，零数据库依赖）。
+
+数据落盘在 public/data/，由 Cloudflare Workers Static Assets 直接对外提供：
+  public/data/
+  ├── indicators.json                  指标元信息 {"CODE/REGION": {...}}
+  ├── series/<CODE>.json               指标序列 [{date, value}, ...]（升序、全量）
+  ├── assets/<SAFE_SYMBOL>.json        资产日线 [{date, close}, ...]（升序、全量）
+  ├── gold_price_history.json          多源金价 [{date, source, currency, unit, close}, ...]
+  ├── tables/<name>.json               体制快照 / 回测汇总 / Nowcast / 同步日志
+  ├── analysis/<ENDPOINT_SAFE>.json    预计算结果 {endpoint, payload, computedAt, validFrom, version}
+  └── manifest.json                    生成时间、文件清单与最近同步状态
+
+所有写操作先写临时文件再 os.replace，避免 CI 中途失败留下半截 JSON。
 """
 import os
-import sys
 import re
+import sys
 import json
 import math
 import time
-import socket
 import logging
 import threading
-from urllib.parse import urlparse
 from datetime import datetime, date, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
-import psycopg2
-from psycopg2.extras import RealDictCursor, execute_values
-
 
 class SyncError(RuntimeError):
-    """任务级失败：数据源错误 / 批次写入失败等必须让 CI 感知的场景。
-
-    各任务 main 在「错误被收集但未抛出」的路径上必须把它抛出，
-    否则 run_sync 只把「异常」视为失败，数据源全挂时 CI 仍然全绿。
-    """
+    """任务级失败：数据源错误 / 写入失败等必须让 CI 感知的场景。"""
 
 
-# ============== 读取 .env（项目根目录 + sync 目录，不覆盖已有环境变量）==============
+# ============== 读取 .env（只用 FRED_API_KEY 等数据源凭据，不再需要 DATABASE_URL）==============
 def _load_dotenv():
-    here = os.path.dirname(os.path.abspath(__file__))      # /opt/macro/sync
-    root = os.path.dirname(here)                           # /opt/macro
-    paths = (os.path.join(here, ".env"), os.path.join(root, ".env"))
-    for path in paths:
+    here = os.path.dirname(os.path.abspath(__file__))      # .../sync
+    root = os.path.dirname(here)                           # 项目根
+    for path in (os.path.join(here, ".env"), os.path.join(root, ".env")):
         if not os.path.exists(path):
             continue
         try:
@@ -56,207 +53,69 @@ def _load_dotenv():
 
 _load_dotenv()
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
-if not DATABASE_URL:
-    print("[sync_base] 警告: 未设置 DATABASE_URL（Supabase 连接串），请在项目 .env 中配置", file=sys.stderr)
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.environ.get(
+    "MACROEDGE_DATA_DIR",
+    os.path.join(PROJECT_ROOT, "public", "data"),
+)
 
 
-# 各表冲突列映射（对应 .doc/supabase_schema.sql 中的 UNIQUE 约束）
-CONFLICT_COLS = {
-    "indicators": ["code", "region"],
-    "indicator_data": ["indicator_id", "period_date"],
-    "asset_categories": ["code"],
-    "assets": ["symbol"],
-    "asset_prices": ["asset_id", "trade_date"],
-    "asset_snapshots": ["asset_id"],
-    "china_credit_pulse": ["report_date"],
-    "gold_price_history": ["source", "price_date"],
-    "regime_snapshots": ["snapshot_date"],
-    "regime_backtest_summaries": ["period_start", "period_end", "regime"],
-}
+def _path(rel):
+    p = os.path.join(DATA_DIR, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
 
 
-# ============== SQL 适配层 ==============
-def rewrite_sql(sql):
-    """MySQL → PostgreSQL 语法改写。"""
-    if not sql:
-        return sql
-    s = sql.strip()
-
-    # INSERT IGNORE → ON CONFLICT DO NOTHING
-    if re.match(r"insert\s+ignore\s+into", s, re.I):
-        s = re.sub(r"insert\s+ignore\s+into", "INSERT INTO", s, flags=re.I).rstrip()
-        if not re.search(r"on\s+conflict", s, re.I):
-            s += "\nON CONFLICT DO NOTHING"
-        else:
-            return _values_to_excluded(s)
-        return s
-
-    # ON DUPLICATE KEY UPDATE → ON CONFLICT (...) DO UPDATE SET ...
-    m = re.search(r"on\s+duplicate\s+key\s+update\s+(.*)$", s, re.I | re.S)
-    if m:
-        assignments_raw = m.group(1)
-        assignments = _split_assignments(assignments_raw)
-        table_m = re.search(r"insert\s+into\s+(\w+)", s, re.I)
-        table = table_m.group(1).lower() if table_m else None
-        conflict_cols = CONFLICT_COLS.get(table)
-        base = s[:m.start()].rstrip()
-        if conflict_cols:
-            sets = []
-            for a in assignments:
-                kv = a.split("=", 1)
-                if len(kv) != 2:
-                    continue
-                k, v = kv[0].strip(), kv[1].strip()
-                vm = re.fullmatch(r"VALUES\(\s*(\w+)\s*\)", v, re.I)
-                if vm:
-                    sets.append(f"{k} = EXCLUDED.{vm.group(1)}")
-                else:
-                    sets.append(f"{k} = {v}")
-            return (base + f"\nON CONFLICT ({', '.join(conflict_cols)}) DO UPDATE\nSET "
-                    + ",\n".join(sets) if sets else base + "\nON CONFLICT (" + ", ".join(conflict_cols) + ") DO NOTHING")
-        # 无映射：安全降级为 DO NOTHING
-        return base + "\nON CONFLICT DO NOTHING"
-
-    return _values_to_excluded(s)
+def safe_symbol(symbol):
+    """把指数/外汇符号映射成安全的 JSON 文件名（^GSPC -> _GSPC）。"""
+    return re.sub(r"[^A-Za-z0-9_-]", "_", symbol)
 
 
-def _split_assignments(assignments_raw):
-    """拆分带逗号的赋值列表（VALUES 函数中的逗号不会被误分）。"""
-    parts, depth, cur = [], 0, ""
-    for ch in assignments_raw:
-        if ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-        if ch == "," and depth == 0:
-            parts.append(cur)
-            cur = ""
-        else:
-            cur += ch
-    if cur.strip():
-        parts.append(cur)
-    return [p.strip() for p in parts if p.strip() and "=" in p]
+def safe_endpoint(endpoint):
+    return endpoint.replace("/", "__")
 
 
-def _values_to_excluded(sql):
-    return re.sub(r"VALUES\(\s*(\w+)\s*\)", lambda m: f"EXCLUDED.{m.group(1)}", sql, flags=re.I | re.M)
-
-
-class _PgCursor:
-    """包装 psycopg2 cursor，自动改写 SQL。"""
-
-    def __init__(self, cur):
-        self._cur = cur
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        try:
-            self._cur.close()
-        except Exception:
-            pass
-
-    def __getattr__(self, name):
-        return getattr(self._cur, name)
-
-    def execute(self, sql, args=None):
-        # psycopg2 execute_values 内部会传已拼接好的 bytes，直接透传
-        if isinstance(sql, (bytes, bytearray)):
-            return self._cur.execute(sql, args)
-        return self._cur.execute(rewrite_sql(sql), args)
-
-    def executemany(self, sql, args):
-        if not args:
-            return None
-        if isinstance(sql, (bytes, bytearray)):
-            return self._cur.executemany(sql, args)
-        return self._cur.executemany(rewrite_sql(sql), args)
-
-
-class _PgConn:
-    """包装 psycopg2 连接，脚本可透明使用 with get_conn() 模式。"""
-
-    def __init__(self, raw):
-        self.raw = raw
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, tb):
-        try:
-            if exc_type:
-                self.raw.rollback()
-            else:
-                self.raw.commit()
-        finally:
-            self.raw.close()
-
-    def __getattr__(self, name):
-        return getattr(self.raw, name)
-
-    def cursor(self):
-        return _PgCursor(self.raw.cursor(cursor_factory=RealDictCursor))
-
-
-# ============== 数据库连接 ==============
-def _resolve_ipv4(host, port=5432):
-    """把主机名解析为 IPv4 地址（跳过 IPv6），返回 IP 字符串。
-    GitHub Actions 等无 IPv6 路由的环境，直接连 Supabase 的 db.*.supabase.co（仅 AAAA）
-    会 "Network is unreachable"，因此强制走 IPv4。
-    """
+def read_json(rel, default=None):
+    p = _path(rel)
+    if not os.path.exists(p):
+        return default
     try:
-        infos = socket.getaddrinfo(host, port, family=socket.AF_INET, type=socket.SOCK_STREAM)
-        if infos:
-            return infos[0][4][0]
-    except OSError as e:
-        log = _setup_logger("sync_base")
-        log.warning("解析 IPv4 失败 %s:%s - %s", host, port, e)
-    return None
-
-
-def get_conn():
-    if not DATABASE_URL:
-        raise RuntimeError("未设置 DATABASE_URL（Supabase 连接串），无法连接数据库")
-    last_err = None
-
-    # 解析连接串，给 PostgreSQL 直接提供 IPv4 hostaddr（libpq 优先用 hostaddr）
-    conn_kwargs = dict(
-        sslmode="require",
-        connect_timeout=20,
-        keepalives_idle=30,
-        keepalives_interval=10,
-        keepalives_count=3,
-        options="-c statement_timeout=180000 -c idle_in_transaction_session_timeout=180000",
-    )
-    try:
-        u = urlparse(DATABASE_URL)
-        host = u.hostname
-        port = u.port or 5432
-        ip = _resolve_ipv4(host, port)
-        if ip:
-            # 用 hostaddr 连接，保留原始 host 做 SNI/主机名校验
-            conn_kwargs["hostaddr"] = ip
-            conn_kwargs["host"] = host
-        else:
-            # 解析不出 IPv4：直接尝试原连接串
-            log = _setup_logger("sync_base")
-            log.warning("未解析到 IPv4 地址，直接使用原始连接串连接")
+        with open(p, "r", encoding="utf-8") as f:
+            return json.load(f)
     except Exception as e:
-        log = _setup_logger("sync_base")
-        log.warning("解析 DATABASE_URL 失败: %s，直接使用原始连接串", e)
+        _setup_logger("sync_base").warning("读取 %s 失败: %s", p, e)
+        return default
 
-    for attempt in range(3):
-        try:
-            raw = psycopg2.connect(DATABASE_URL, **conn_kwargs)
-            return _PgConn(raw)
-        except Exception as e:
-            last_err = e
-            log = _setup_logger("sync_base")
-            log.warning("连接失败(第 %d/3 次): %s，2s 后重试", attempt + 1, e)
-            time.sleep(2)
-    raise last_err if last_err else RuntimeError("未知连接错误")
+
+def write_json(rel, obj):
+    """原子写入：先写同目录临时文件，再 rename 覆盖。"""
+    p = _path(rel)
+    tmp = p + ".tmp.%d" % os.getpid()
+    text = dumps_json(obj)
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+        f.write("\n")
+    os.replace(tmp, p)
+    return p
+
+
+def _merge_rows(existing, incoming, keys):
+    """按 keys 合并去重（后写覆盖先写），返回按日期字段升序的列表。"""
+    date_like = ("date", "period_date", "snapshot_date", "snapshotDate", "trade_date", "price_date")
+
+    def row_key(r):
+        return tuple(
+            str(r.get(k, ""))[:10] if k in date_like else r.get(k)
+            for k in keys
+        )
+
+    merged = {}
+    for r in (existing or []):
+        merged[row_key(r)] = dict(r)
+    for r in (incoming or []):
+        merged[row_key(r)] = dict(r)
+    date_key = next((k for k in keys if k in date_like), keys[0])
+    return sorted(merged.values(), key=lambda r: str(r.get(date_key, "")))
 
 
 # ============== 日志 ==============
@@ -281,26 +140,335 @@ def _setup_logger(name):
     return logger
 
 
-# ============== 数据库辅助 ==============
+# ============== 指标定义与序列 ==============
+def load_indicator_defs():
+    return read_json("indicators.json", {}) or {}
+
+
+def save_indicator_defs(defs):
+    """保存指标元信息，key 为 "CODE/REGION"。"""
+    cur = load_indicator_defs()
+    cur.update(defs)
+    write_json("indicators.json", cur)
+    return len(cur)
+
+
+def load_series(code, region=None, since=None, limit=None, asc=True):
+    """读取指标序列，返回 [{date, value}, ...]。"""
+    rows = read_json("series/%s.json" % code, []) or []
+    if since:
+        rows = [r for r in rows if str(r.get("date", "")) >= str(since)[:10]]
+    rows = [r for r in rows if r.get("value") is not None]
+    # SQL 语义：ORDER BY ASC LIMIT N 取最早 N 条；ORDER BY DESC LIMIT N 取最新 N 条后倒序
+    if limit is not None and limit > 0:
+        rows = rows[:limit] if asc else rows[-limit:]
+    return rows if asc else list(reversed(rows))
+
+
+def latest_series_date(code):
+    rows = read_json("series/%s.json" % code, []) or []
+    return max((str(r["date"])[:10] for r in rows if r.get("date")), default=None)
+
+
+def upsert_series(code, rows):
+    """按 date 合并 [(date, value), ...] 或 [{date, value}, ...]，写 series/<CODE>.json。"""
+    incoming = [
+        {"date": str(r[0])[:10], "value": float(r[1])}
+        if isinstance(r, (list, tuple)) else
+        {"date": str(r["date"])[:10], "value": float(r["value"])}
+        for r in rows
+        if r is not None and (r[1] if isinstance(r, (list, tuple)) else r.get("value")) is not None
+    ]
+    if not incoming:
+        return 0
+    existing = read_json("series/%s.json" % code, []) or []
+    merged = _merge_rows(existing, incoming, ["date"])
+    write_json("series/%s.json" % code, merged)
+    return len(incoming)
+
+
+# ============== 资产价格 ==============
+def load_asset_prices(symbol, since=None, limit=None, asc=True):
+    rows = read_json("assets/%s.json" % safe_symbol(symbol), []) or []
+    if since:
+        rows = [r for r in rows if str(r.get("date", "")) >= str(since)[:10]]
+    rows = [r for r in rows if r.get("close") is not None]
+    # 与 load_series 一致：DESC LIMIT N 表示最新 N 条倒序
+    if limit is not None and limit > 0:
+        rows = rows[:limit] if asc else rows[-limit:]
+    return rows if asc else list(reversed(rows))
+
+
+def upsert_asset_prices(symbol, rows):
+    """按 date 合并 [(date, close), ...]。"""
+    incoming = [
+        {"date": str(d)[:10], "close": float(v)}
+        for d, v in rows
+        if v is not None and float(v) > 0
+    ]
+    if not incoming:
+        return 0
+    rel = "assets/%s.json" % safe_symbol(symbol)
+    merged = _merge_rows(read_json(rel, []) or [], incoming, ["date"])
+    write_json(rel, merged)
+    return len(incoming)
+
+
+# ============== 金价历史（多源）==============
+GOLD_SOURCE_PRIORITY = {
+    "yfinance": 0, "FRED": 1, "LOCAL-XLSX": 2, "gold-api": 3,
+}
+
+
+def load_gold_history():
+    """返回多源原始金价记录 [{date, source, currency, unit, close}, ...]。"""
+    return read_json("gold_price_history.json", []) or []
+
+
+def upsert_gold_history(rows, source, currency="USD", unit="OZ"):
+    incoming = [
+        {"date": str(d)[:10], "source": source, "currency": currency,
+         "unit": unit, "close": float(v)}
+        for d, v in rows
+        if v is not None and float(v) > 0
+    ]
+    if not incoming:
+        return 0
+    merged = _merge_rows(load_gold_history(), incoming, ["date", "source"])
+    write_json("gold_price_history.json", merged)
+    return len(incoming)
+
+
+def load_gold_daily(priority=True):
+    """按自然日去重后的金价序列 [{date, value}, ...]。
+
+    priority=True  -> 按源优先级取一条（供预计算脚本，口径等价于 DISTINCT ON）
+    priority=False -> 同日多源取均值（供商品页金油比，口径等价于 AVG）
+    """
+    rows = [
+        r for r in load_gold_history()
+        if r.get("currency") == "USD" and r.get("unit") == "OZ"
+        and r.get("source") in ("yfinance", "gold-api", "LOCAL-XLSX", "FRED")
+    ]
+    if priority:
+        by_date = {}
+        for r in rows:
+            d = str(r["date"])[:10]
+            prio = GOLD_SOURCE_PRIORITY.get(r["source"], 9)
+            if d not in by_date or prio < by_date[d][0]:
+                by_date[d] = (prio, float(r["close"]))
+        return [{"date": d, "value": v} for d, (_, v) in sorted(by_date.items())]
+    by_date = {}
+    for r in rows:
+        by_date.setdefault(str(r["date"])[:10], []).append(float(r["close"]))
+    return [
+        {"date": d, "value": sum(vals) / len(vals)}
+        for d, vals in sorted(by_date.items())
+    ]
+
+
+# ============== 通用表 ==============
+def load_table(name):
+    return read_json("tables/%s.json" % name, []) or []
+
+
+def save_table(name, rows, key_fields):
+    merged = _merge_rows(load_table(name), rows, key_fields)
+    write_json("tables/%s.json" % name, merged)
+    return len(rows), len(merged)
+
+
 def write_sync_log(sync_type, status, records_count, error_message="", target_code=""):
-    try:
-        with get_conn() as conn:
-            with conn.cursor() as cur:
-                # 用 UTC aware 时间写 TIMESTAMPTZ：naive 本地时间在非 UTC 宿主
-                # （如 Asia/Shanghai 的 1Panel）会偏移时区，影响新鲜度判断
-                now = datetime.now(timezone.utc)
-                cur.execute(
-                    "INSERT INTO data_sync_logs (sync_type, target_code, status, records_count, error_message, started_at, finished_at) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (sync_type, target_code, status, records_count, error_message, now, now),
-                )
-            conn.commit()
-    except Exception as e:
-        log = _setup_logger("sync_base")
-        log.warning("写入 data_sync_logs 失败: %s", e)
+    now = datetime.now(timezone.utc).isoformat()
+    row = {
+        "syncType": sync_type, "targetCode": target_code, "status": status,
+        "recordsCount": records_count, "errorMessage": error_message,
+        "startedAt": now, "finishedAt": now,
+    }
+    logs = load_table("data_sync_logs")
+    logs.append(row)
+    # 只保留最近 300 条，避免同步日志无限膨胀
+    logs = logs[-300:]
+    write_json("tables/data_sync_logs.json", logs)
 
 
-# ============== 重试机制 ==============
+def get_sync_logs(limit=20):
+    return list(reversed(load_table("data_sync_logs")))[:limit]
+
+
+# ============== 预计算结果 ==============
+def upsert_analysis_result(first, *args, **kwargs):
+    """把某个端点的预计算结果整包写成 analysis/<ENDPOINT_SAFE>.json。
+
+    兼容两种调用签名：
+      upsert_analysis_result(endpoint, valid_from, payload, version=1)
+      upsert_analysis_result(conn, endpoint, valid_from, payload, version=1)  # 旧预计算脚本
+    """
+    if isinstance(first, str):
+        endpoint, valid_from, payload = first, args[0], args[1]
+        version = args[2] if len(args) > 2 else kwargs.get("version", 1)
+    else:
+        endpoint, valid_from, payload = args[0], args[1], args[2]
+        version = args[3] if len(args) > 3 else kwargs.get("version", 1)
+    row = {
+        "endpoint": endpoint,
+        "computedAt": datetime.now(timezone.utc).isoformat(),
+        "validFrom": str(valid_from)[:10],
+        "payload": json_sanitize(payload),
+        "version": version,
+    }
+    write_json("analysis/%s.json" % safe_endpoint(endpoint), row)
+    return row
+
+
+def load_analysis_result(endpoint):
+    return read_json("analysis/%s.json" % safe_endpoint(endpoint))
+
+
+# ============== 只读兼容游标（供预计算脚本复用原有取数函数，零 SQL 引擎）==============
+# 预计算脚本只使用下面 4 类固定取数模板；用白名单正则映射到静态文件读取，
+# 未匹配立即抛错，避免悄悄读错数据。返回值字段名与原 SQL 列别名保持一致。
+_IND_RE = re.compile(
+    r"SELECT\s+d\.period_date,\s+d\.value\s+FROM\s+indicator_data\s+d\s+"
+    r"JOIN\s+indicators\s+i\s+ON\s+i\.id\s*=\s*d\.indicator_id\s+WHERE\s+"
+    r"i\.code\s*=\s*(?P<code>%s|'[^']+')\s+AND\s+i\.region\s*=\s*(?P<region>%s|'[^']+')\s+"
+    r"(?P<since>AND\s+d\.period_date\s*>=\s*%s\s+)?AND\s+d\.value\s+IS\s+NOT\s+NULL\s+"
+    r"ORDER\s+BY\s+d\.period_date\s+(?P<order>ASC|DESC)\s*"
+    r"(?P<limit>LIMIT\s+(?:%s|\d+))?",
+    re.I | re.S,
+)
+_ASSET_RE = re.compile(
+    r"SELECT\s+p\.trade_date,\s+p\.close_price\s+FROM\s+asset_prices\s+p\s+"
+    r"JOIN\s+assets\s+a\s+ON\s+a\.id\s*=\s*p\.asset_id\s+WHERE\s+a\.symbol\s*=\s*%s\s+"
+    r"AND\s+p\.close_price\s+IS\s+NOT\s+NULL\s+ORDER\s+BY\s+p\.trade_date\s+"
+    r"(?P<order>ASC|DESC)\s*(?P<limit>LIMIT\s+(?:%s|\d+))?",
+    re.I | re.S,
+)
+_GOLD_RE = re.compile(r"SELECT\s+DISTINCT\s+ON\s+\(price_date\)\s+price_date,\s+close_price\s+FROM\s+gold_price_history", re.I | re.S)
+_REGIME_RE = re.compile(r"SELECT\s+snapshot_date,\s+regime\s+FROM\s+regime_snapshots\s+ORDER\s+BY\s+snapshot_date\s+DESC\s+LIMIT\s+(?:%s|\d+)", re.I | re.S)
+
+
+def _literal_or_param(token, params, pos):
+    if token == "%s":
+        return params[pos], pos + 1
+    return token.strip("'"), pos
+
+
+def _take_limit(limit_clause, params, pos):
+    if not limit_clause:
+        return None, pos
+    m = re.search(r"(?:%s|(\d+))\s*$", limit_clause)
+    if m.group(1) is not None:
+        return int(m.group(1)), pos
+    return int(params[pos]), pos + 1
+
+
+class _FileCursor:
+    def __init__(self):
+        self._rows = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def execute(self, sql, params=()):
+        sql = re.sub(r"^\s*--[^\n]*\n", "", sql or "").strip()
+        params = list(params or ())
+        m = _IND_RE.search(sql)
+        if m:
+            code, pos = _literal_or_param(m.group("code"), params, 0)
+            region, pos = _literal_or_param(m.group("region"), params, pos)
+            since = None
+            if m.group("since"):
+                since, pos = params[pos], pos + 1
+            limit, pos = _take_limit(m.group("limit"), params, pos)
+            asc = m.group("order").upper() == "ASC"
+            rows = load_series(code, since=since, limit=limit, asc=asc)
+            self._rows = [{"period_date": r["date"], "value": r["value"]} for r in rows]
+            return self
+        m = _ASSET_RE.search(sql)
+        if m:
+            symbol, pos = params[0], 1
+            limit, pos = _take_limit(m.group("limit"), params, pos)
+            asc = m.group("order").upper() == "ASC"
+            rows = load_asset_prices(symbol, limit=limit, asc=asc)
+            self._rows = [{"trade_date": r["date"], "close_price": r["close"]} for r in rows]
+            return self
+        if _GOLD_RE.search(sql):
+            rows = load_gold_daily(priority=True)
+            self._rows = [{"price_date": r["date"], "close_price": r["value"]} for r in rows]
+            return self
+        if _REGIME_RE.search(sql):
+            limit, _ = _take_limit("LIMIT %s", params, 0)
+            rows = load_table("regime_snapshots")[-limit:] if limit else load_table("regime_snapshots")
+            self._rows = [{"snapshot_date": r["date"], "regime": r["regime"]} for r in reversed(rows)]
+            return self
+        raise RuntimeError("不支持的静态取数模板: %s" % " ".join(sql.split())[:180])
+
+    def fetchall(self):
+        return list(self._rows)
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def close(self):
+        pass
+
+
+class _FileConn:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def cursor(self):
+        return _FileCursor()
+
+    def commit(self):
+        pass
+
+    def rollback(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def get_conn():
+    """返回只读静态文件游标上下文，供预计算脚本复用原有取数代码。"""
+    return _FileConn()
+
+
+def write_manifest():
+    """生成 manifest.json：部署产物清单 + 最新同步状态。"""
+    files = []
+    for root, _, names in os.walk(DATA_DIR):
+        for name in sorted(names):
+            if not name.endswith(".json") or ".tmp." in name:
+                continue
+            full = os.path.join(root, name)
+            rel = os.path.relpath(full, DATA_DIR).replace("\\", "/")
+            if rel == "manifest.json":
+                continue
+            files.append({"path": rel, "bytes": os.path.getsize(full)})
+    files.sort(key=lambda x: x["path"])
+    logs = get_sync_logs(5)
+    manifest = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "latestSyncAt": logs[0]["finishedAt"] if logs else None,
+        "latestSyncStatus": logs[0]["status"] if logs else None,
+        "fileCount": len(files),
+        "totalBytes": sum(f["bytes"] for f in files),
+        "files": files,
+    }
+    write_json("manifest.json", manifest)
+    return manifest
+
+
+# ============== 失败重试机制 ==============
 def with_retry(fn, *args, timeout=30, max_retry=4, **kwargs):
     last_err = None
     for attempt in range(1, max_retry + 1):
@@ -322,19 +490,14 @@ def with_retry(fn, *args, timeout=30, max_retry=4, **kwargs):
         else:
             return holder[0] if holder else None
         wait = min(2 ** (attempt - 1), 15)
-        log = _setup_logger("sync_base")
-        log.warning("第 %d/%d 次失败: %s，%ds 后重试", attempt, max_retry, last_err, wait)
+        _setup_logger("sync_base").warning("第 %d/%d 次失败: %s，%ds 后重试", attempt, max_retry, last_err, wait)
         time.sleep(wait)
     raise last_err if last_err else RuntimeError("未知错误")
 
 
 # ============== 中国脚本代理清理 ==============
 def patch_cn_proxy():
-    """清空系统代理并伪装浏览器请求，用于中国数据源脚本。
-
-    在境内服务器/本机直连运行，无需代理；清空环境代理避免误走代理导致失败。
-    务必覆盖 all_proxy / ALL_PROXY（socks5 代理）与大小写 http(s)_proxy。
-    """
+    """清空系统代理并伪装浏览器请求，用于中国数据源脚本。"""
     for _k in (
         "HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy",
         "ALL_PROXY", "all_proxy", "FTP_PROXY", "ftp_proxy",
@@ -359,7 +522,7 @@ def patch_cn_proxy():
                 "AppleWebKit/537.36 (KHTML, like Gecko) "
                 "Chrome/124.0.0.0 Safari/537.36"
             ),
-            "Accept": "application/json, text/plain, */*",
+            "Accept": "application/json, text/*, */*",
             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
             "Connection": "keep-alive",
         }
@@ -376,31 +539,32 @@ def patch_cn_proxy():
                 timeout = (10, 20)
             return _orig_get(url, params=params, headers=h, proxies=proxies or {}, timeout=timeout, **kwargs)
 
-        def _patched_post(url, data=None, headers=None, proxies=None, timeout=None, **kwargs):
+        def _patched_post(url, params=None, headers=None, proxies=None, timeout=None, **kwargs):
             h = dict(_DEFAULT_HEADERS)
             if headers:
                 h.update(headers)
             if timeout is None:
                 timeout = (10, 20)
-            return _orig_post(url, data=data, headers=h, proxies=proxies or {}, timeout=timeout, **kwargs)
+            return _orig_post(url, params=params, headers=h, proxies=proxies or {}, timeout=timeout, **kwargs)
 
         _req.get = _patched_get
         _req.post = _patched_post
 
         def _install_retry_session(*args, **kwargs):
+            h = dict(_DEFAULT_HEADERS)
+            s = _orig_session_cls(*args, **kwargs)
             try:
-                s = _orig_session_cls(*args, **kwargs)
-                s.headers.update(_DEFAULT_HEADERS)
+                s.headers.update(h)
                 if _HAS_RETRY:
                     retry = _Retry(total=2, backoff_factor=0.5,
                                    status_forcelist=(429, 500, 502, 503, 504),
                                    allowed_methods=frozenset(["GET", "HEAD"]))
                     adapter = _HTTPAdapter(max_retries=retry, pool_connections=5, pool_maxsize=10)
-                    s.mount("http://", adapter)
                     s.mount("https://", adapter)
-                return s
+                    s.mount("http://", adapter)
             except Exception:
-                return _orig_session_cls(*args, **kwargs)
+                pass
+            return s
 
         _req.Session = _install_retry_session
     except Exception:
@@ -435,20 +599,13 @@ def safe_int(v):
 
 
 def drop_unsettled_today(rows):
-    """美东当日 16:10 前，丢弃行情最后一行「今天」的未完成 K 线。
-
-    定时任务在美股收盘后才跑，本函数不影响夜跑；
-    但 workflow_dispatch 手动补跑或本地白天运行时，Yahoo/stooq
-    会把盘中价作为「当日收盘价」返回，落库即污染收盘序列。
-    rows 为 [(date, value), ...] 且按日期升序。
-    """
+    """美东当日 16:10 前，丢弃行情最后一行「今天」的未完成 K 线。"""
     if not rows:
         return rows
     try:
         from zoneinfo import ZoneInfo
         now = datetime.now(ZoneInfo("America/New_York"))
     except Exception:
-        # 无 tzdata 环境（极少）不冒险过滤，保持原行为
         return rows
     last_date = str(rows[-1][0])[:10]
     today = now.strftime("%Y-%m-%d")
@@ -460,20 +617,12 @@ def drop_unsettled_today(rows):
     return rows
 
 
-# ============== 预计算结果写入（analysis_results）==============
+# ============== JSON 序列化（NaN/Infinity 在标准 JSON 中非法）==============
 def json_sanitize(obj):
-    """递归把 payload 规整成 PG jsonb 能接受的纯 JSON 值。
-
-    关键点：PostgreSQL 的 jsonb **不接受** NaN / Infinity 字面量，
-    而 Python 的 json.dumps 默认会把它们原样输出成 NaN / Infinity。
-    这类值通常来自除零、空窗口滚动计算或首项哨兵（如 rolling_corr 的 NaN 占位），
-    一旦漏进 payload，写入时会抛 "invalid input syntax for type json"，
-    导致整行 upsert 失败。语义上它们等价于「无数据」，统一转成 null。
-    """
     if obj is None or isinstance(obj, bool):
         return obj
     if isinstance(obj, dict):
-        return {k: json_sanitize(v) for k, v in obj.items()}
+        return {str(k): json_sanitize(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [json_sanitize(v) for v in obj]
     if isinstance(obj, Decimal):
@@ -492,86 +641,4 @@ def json_sanitize(obj):
 
 
 def dumps_json(payload):
-    """序列化 payload。allow_nan=False 是双保险：万一 sanitize 有遗漏，
-    让它在 Python 侧就抛出明确错误，而不是等 PG 抛难定位的 syntax error。"""
-    return json.dumps(json_sanitize(payload), ensure_ascii=False, allow_nan=False)
-
-
-def upsert_analysis_result(conn, endpoint, valid_from, payload, version=1):
-    """把某个端点的预计算结果整包写入 analysis_results（endpoint 为主键）。
-
-    7 个预计算脚本共用：analysis/cross-asset-correlation、macro-consensus、
-    credit-stress、liquidity、inflation-anchor、yield-curve-regime、gold/correlation。
-    """
-    with conn.cursor() as cur:
-        cur.execute(
-            """
-            INSERT INTO analysis_results (endpoint, computed_at, valid_from, payload, version)
-            VALUES (%s, now(), %s, %s::jsonb, %s)
-            ON CONFLICT (endpoint) DO UPDATE SET
-                computed_at = EXCLUDED.computed_at,
-                valid_from  = EXCLUDED.valid_from,
-                payload     = EXCLUDED.payload,
-                version     = EXCLUDED.version
-            """,
-            (endpoint, valid_from, dumps_json(payload), version),
-        )
-    conn.commit()
-
-
-# ============== 高性能批量写入 ==============
-# 用 psycopg2 execute_values：一次 round-trip 写入多条 VALUES，
-# 避免 executemany 的逐行往返（跨境高延迟下极易触发连接超时）。
-def bulk_upsert(conn, cur, table, columns, rows, conflict_cols, update_cols=None, page_size=200, now_col="updated_at"):
-    """批量 UPSERT。
-    :param columns: 插入列清单（不含 updated_at，如需更新由 update_cols 指定）
-    :param rows: 与 columns 对应的元组列表
-    :param conflict_cols: ON CONFLICT 目标列
-    :param update_cols: 冲突时更新的列；None 则只更新 updated_at
-    """
-    if not rows:
-        return 0
-    cols = list(columns) + [now_col]
-    cols_str = ", ".join(cols)
-    sets = [f"{c} = EXCLUDED.{c}" for c in (update_cols or [])] + [f"{now_col} = now()"]
-    sql = (
-        f"INSERT INTO {table} ({cols_str}) VALUES %s "
-        f"ON CONFLICT ({', '.join(conflict_cols)}) DO UPDATE SET " + ", ".join(sets)
-    )
-    now = datetime.now(timezone.utc)
-    values = [tuple(r) + (now,) for r in rows]
-
-    total = 0
-    failed_rows = 0
-    failed_ranges = []
-    _log = _setup_logger("sync_base")
-    for i in range(0, len(values), page_size):
-        chunk = values[i:i + page_size]
-        last_err = None
-        for attempt in range(3):
-            try:
-                execute_values(cur, sql, chunk, page_size=page_size)
-                conn.commit()
-                total += len(chunk)
-                last_err = None
-                break
-            except Exception as e:
-                last_err = e
-                try:
-                    conn.rollback()
-                except Exception:
-                    pass
-                _log.warning("批量写入 %s %d-%d 失败(第%d/3次): %s", table, i, i + len(chunk), attempt + 1, e)
-                time.sleep(3)
-        if last_err is not None:
-            # 静默放弃会让这段数据永久缺失且任务仍记 success，
-            # 必须计数并在收尾时抛出让上层感知
-            failed_rows += len(chunk)
-            failed_ranges.append("%d-%d" % (i, i + len(chunk)))
-            _log.error("批次 %s %d-%d 重试 3 次仍失败: %s", table, i, i + len(chunk), last_err)
-    if failed_rows:
-        raise SyncError(
-            "bulk_upsert %s 有 %d 行写入失败（行区间 %s），数据不完整"
-            % (table, failed_rows, ", ".join(failed_ranges))
-        )
-    return total
+    return json.dumps(json_sanitize(payload), ensure_ascii=False, allow_nan=False, separators=(",", ":"))

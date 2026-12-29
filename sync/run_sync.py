@@ -19,7 +19,7 @@ import time
 import importlib
 from datetime import datetime
 
-from sync_base import _setup_logger, write_sync_log
+from sync_base import _setup_logger, write_sync_log, write_manifest
 
 
 log = _setup_logger("run_sync")
@@ -154,7 +154,7 @@ TASKS = {
 }
 
 # 执行顺序（重要）：analysis_* 是「预计算层」，必须跑在「取数层」之后。
-# 它们读的是 indicators / indicator_data / asset_prices / regime_snapshots，
+# 它们读的是 public/data 下的 indicators.json / series/ / assets/ / tables/regime_snapshots.json，
 # 若提前执行会用到上一轮数据（恒定滞后一天），空库首次运行则必然全失败。
 # 注：此前用 sorted() 按 key 字母序执行，恰好把全部 analysis_* 排到最前，属 bug。
 TASK_ORDER = [
@@ -250,6 +250,7 @@ def run_group(group_name):
         msg = f"任务组 {group_name} 全部失败: {fail_count}/{len(group_tasks)}"
     log.info(msg)
     write_sync_log("run_sync", status, success_count, msg)
+    write_manifest()
     return fail_count == 0
 
 

@@ -3,7 +3,7 @@
 """预计算：黄金定价残差 + 美元关联信号（API: /api/v1/gold/correlation.json）"""
 from datetime import datetime
 
-from sync_base import _setup_logger, get_conn, write_sync_log, upsert_analysis_result
+from sync_base import _setup_logger, get_conn, write_sync_log, upsert_analysis_result, SyncError
 from analysis import (
     mean as amean,
     corr as acorr,
@@ -526,7 +526,7 @@ def sync():
         # 金价陈旧时新鲜度标记失真）
         valid_from = gold[-1]["date"] if gold else datetime.utcnow().strftime("%Y-%m-%d")
         upsert_analysis_result(conn, ENDPOINT, valid_from, data)
-        log.info("写入 analysis_results[%s]: valid_from=%s", ENDPOINT, valid_from)
+        log.info("写入预计算结果 [%s]: valid_from=%s", ENDPOINT, valid_from)
         write_sync_log("analysis_gold_correlation", "success", 1, "", ENDPOINT)
 
 

@@ -3,7 +3,7 @@
 """通用分析引擎：相关性 / 事件研究 / 统计工具。
 
 这些函数原为 src/lib/analysis.ts 的 1:1 翻译（重计算从 Worker 迁移到 Python 同步层时），
-用于保证两端数值一致。现前端已不再持有计算逻辑（改为直接读 analysis_results 的
+用于保证两端数值一致。现前端已不再持有计算逻辑（改为直接读 public/data/analysis/*.json 的
 预计算 JSONB），TS 版已随迁移完成删除，此模块即为唯一实现。
 
 数值字段统一 round(value, 4) 处理后输出（对应原 TS 的 .toFixed(4)）。

@@ -1,23 +1,20 @@
 /**
- * 边缘缓存：用 Cloudflare Cache API（caches.default）缓存 SSR 页面与 DB 接口。
+ * 边缘缓存：用 Cloudflare Cache API（caches.default）缓存动态 API 与 /weekly 页面。
  *
- * 背景：请求作用域 DB 改造（见 db.ts）后，每个 SSR 请求都要新建一条到 Supabase 的
- * WebSocket 连接（握手约 1.2s），叠加每条查询的跨区 RTT，动态页实测 2~6s。而本项目
- * 的数据由 Python 同步侧每晚刷新一次，分钟级缓存的 staleness 代价几乎为零。
- *
- * - 命中：直接在 colo 返回，不进入请求作用域、不建数据库连接（见 middleware.ts）。
+ * 数据已静态化（public/data/**.json 随部署发布），运行时只做本地文件读取，
+ * 但边缘缓存仍可省去重复的 JSON 解析与派生计算：
+ * - 命中：直接在 colo 返回，不进入 SSR 渲染（见 middleware.ts）。
  * - 未命中：照常渲染；200 响应写入边缘缓存（edge TTL 30 分钟），返回给浏览器的
- *   副本压到 5 分钟 + stale-while-revalidate，国际链路抖动时重复访问可完全不过网络。
+ *   副本压到 5 分钟 + stale-while-revalidate。
  * - 只缓存 GET 的 200 且无 Set-Cookie 的响应；写入失败静默忽略，不影响主响应。
- * - 仅生产启用（import.meta.env.PROD）：本地 dev/preview 改代码即生效，
- *   不受旧缓存干扰。
+ * - 仅生产启用（import.meta.env.PROD）：本地 dev/preview 改代码即生效。
  */
 
 const EDGE_TTL_SECONDS = 1800
 const BROWSER_TTL_SECONDS = 300
 const BROWSER_SWR_SECONDS = 600
 
-/** /weekly 是唯一的 DB 查询 SSR 页；/api/v1/* 全部查库。首页已是静态导读页（prerender），无需缓存。 */
+/** /weekly 是唯一的动态 SSR 页；/api/v1/* 全部读取静态数据并做派生计算。首页已是静态导读页（prerender），无需缓存。 */
 export function isEdgeCacheable(url: URL): boolean {
   return (
     url.pathname === '/weekly' ||
@@ -71,7 +68,7 @@ export async function storeEdgeCache(request: Request, res: Response): Promise<v
   if (!EDGE_CACHE_ENABLED) return
   if (request.method !== 'GET') return
   if (res.status !== 200 || res.headers.has('set-cookie')) return
-  // 降级页面（如 weekly 查库失败渲染的空状态，见 weekly.astro）返回的也是 200，
+  // 降级页面（如 weekly 读取数据失败渲染的空状态，见 WeeklyContent.astro）返回的也是 200，
   // 不能把它们钉在边缘 30 分钟
   if (res.headers.has('x-db-failed')) return
   const cache = edgeCache()

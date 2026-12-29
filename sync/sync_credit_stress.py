@@ -360,7 +360,7 @@ def sync():
 
         valid_from = latest_date
         upsert_analysis_result(conn, ENDPOINT, valid_from, data)
-        log.info("写入 analysis_results[%s]: valid_from=%s", ENDPOINT, valid_from)
+        log.info("写入预计算结果 [%s]: valid_from=%s", ENDPOINT, valid_from)
         write_sync_log("analysis_credit_stress", "success", 1, "", ENDPOINT)
 
 

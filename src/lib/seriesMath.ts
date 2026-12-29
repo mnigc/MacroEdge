@@ -1,8 +1,8 @@
 /* =============================================================================
  * 指标序列的纯计算工具（无副作用、不依赖数据库）
  *
- * **刻意与 series.ts 分开**：series.ts 里的 loadSeries 会引入 lib/db
- * （@neondatabase/serverless），而这里的函数要被 React 客户端组件直接复用。
+ * **刻意与 series.ts 分开**：series.ts 里的 loadSeries 会引入 lib/data
+ * （含 cloudflare:workers 的 ASSETS 绑定），而这里的函数要被 React 客户端组件直接复用。
  * 若从 series.ts 导入，打包器会把数据库驱动一并打进浏览器包 —— 不仅体积暴涨，
  * db.ts 里的 import.meta.env 在客户端也可能取不到值。
  *

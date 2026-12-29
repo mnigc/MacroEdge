@@ -1,17 +1,13 @@
 export const prerender = false
 
-import { queryOne } from '../../../../lib/db'
+import { loadAnalysis } from '../../../../lib/data'
 import { withCache } from '../../../../lib/cache'
 
 const ENDPOINT = 'analysis/macro-consensus'
 
 export const GET = withCache(async () => {
   try {
-    const row = await queryOne<any>(
-      `SELECT payload, computed_at, valid_from
-       FROM analysis_results WHERE endpoint = ?`,
-      [ENDPOINT]
-    )
+    const row = await loadAnalysis(ENDPOINT)
     if (!row) {
       return new Response(JSON.stringify({
         success: false, error: '分析数据尚未生成，请等待首次同步完成'
@@ -20,7 +16,7 @@ export const GET = withCache(async () => {
     return new Response(JSON.stringify({
       success: true,
       data: row.payload,
-      meta: { computedAt: row.computed_at, validFrom: row.valid_from }
+      meta: { computedAt: row.computedAt, validFrom: row.validFrom }
     }), { status: 200, headers: { 'Content-Type': 'application/json' } })
   } catch (err: any) {
     console.error('[AnalysisMacroConsensus]', err?.message || err)

@@ -355,7 +355,7 @@ def sync():
 
         valid_from = spread_series[-1]["date"] if spread_series else datetime.utcnow().strftime("%Y-%m-%d")
         upsert_analysis_result(conn, ENDPOINT, valid_from, data)
-        log.info("写入 analysis_results[%s]: valid_from=%s", ENDPOINT, valid_from)
+        log.info("写入预计算结果 [%s]: valid_from=%s", ENDPOINT, valid_from)
         write_sync_log("analysis_yield_curve", "success", 1, "", ENDPOINT)
 
 

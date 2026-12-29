@@ -1,9 +1,9 @@
 ---
 // 每周结论摘要正文（中英共用）：SSR 读取预计算快照，无额外同步任务。
 import { PageHeader } from './ui/PageHeader'
-import { queryOne } from '../lib/db'
+import { loadAnalysis, loadTable } from '../lib/data'
 import { toDateStr } from '../lib/date'
-import { tr, type Lang } from '../i18n'
+import { localizedPath, tr, type Lang } from '../i18n'
 import { trApi } from '../i18n/apiText'
 import { DIRECTION_EN, REGIME_EN } from '../i18n/terms'
 
@@ -34,24 +34,16 @@ let liqSignal: { direction?: string } | null = null
 let regimeSnap: { date: string; regime: string; label: string; confidence: number } | null = null
 
 try {
-  const [consRow, goldRow, liqRow, snap] = await Promise.all([
-    queryOne<any>(
-      `SELECT payload, computed_at FROM analysis_results WHERE endpoint = 'analysis/macro-consensus'`,
-    ),
-    queryOne<any>(
-      `SELECT payload FROM analysis_results WHERE endpoint = 'gold/correlation'`,
-    ),
-    queryOne<any>(
-      `SELECT payload FROM analysis_results WHERE endpoint = 'analysis/liquidity'`,
-    ),
-    queryOne<any>(
-      `SELECT snapshot_date, regime, label, confidence
-       FROM regime_snapshots ORDER BY snapshot_date DESC LIMIT 1`,
-    ),
+  const [consRow, goldRow, liqRow, snaps] = await Promise.all([
+    loadAnalysis('analysis/macro-consensus'),
+    loadAnalysis('gold/correlation'),
+    loadAnalysis('analysis/liquidity'),
+    loadTable<any>('regime_snapshots'),
   ])
+  const snap = snaps.length ? snaps[snaps.length - 1] : null
   if (consRow?.payload) {
     consensus = (typeof consRow.payload === 'string' ? JSON.parse(consRow.payload) : consRow.payload) as ConsensusPayload
-    consensusAt = consRow.computed_at ? toDateStr(consRow.computed_at) : null
+    consensusAt = consRow.computedAt ? toDateStr(consRow.computedAt) : null
   }
   if (goldRow?.payload) {
     const g = typeof goldRow.payload === 'string' ? JSON.parse(goldRow.payload) : goldRow.payload
@@ -62,7 +54,7 @@ try {
     liqCurrent = l?.current ?? null
     liqSignal = l?.signal ?? null
   }
-  if (snap) regimeSnap = { date: toDateStr(snap.snapshot_date), regime: snap.regime, label: snap.label, confidence: Number(snap.confidence) }
+  if (snap) regimeSnap = { date: toDateStr(snap.date), regime: snap.regime, label: snap.label, confidence: Number(snap.confidence) }
 } catch (e: any) {
   console.error('[weekly]', e?.message || e)
   Astro.response.headers.set('X-Db-Failed', '1')
@@ -149,13 +141,13 @@ const regimeText = regimeSnap
       <div class="rounded-lg border border-line bg-surface p-4">
         <div class="mb-2 font-mono text-2xs uppercase tracking-wider text-ink-3">{tr(lang, '关键信号速览')}</div>
         <div class="divide-y divide-line text-sm">
-          <a href={lang === 'en' ? '/en/signals/gold' : '/signals/gold'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+          <a href={localizedPath('/signals/gold', lang)} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
             <span class="text-ink-2">{tr(lang, '黄金定价信号')}</span>
             <span class={`shrink-0 font-semibold ${dirTone(goldSignal?.direction)}`}>
               {goldSignal?.title ? trApi(lang, goldSignal.title) : tr(lang, '未就绪')}
             </span>
           </a>
-          <a href={lang === 'en' ? '/en/method#liquidity' : '/indicators/global-liquidity'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+          <a href={localizedPath('/indicators/global-liquidity', lang)} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
             <span class="text-ink-2">{tr(lang, '净流动性')}</span>
             <span class={`shrink-0 num font-semibold ${dirTone(liqSignal?.direction)}`}>
               {liqCurrent?.netLiquidityTrn != null
@@ -168,11 +160,11 @@ const regimeText = regimeSnap
               )}
             </span>
           </a>
-          <a href={lang === 'en' ? '/en/signals/regime' : '/signals/regime'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+          <a href={localizedPath('/signals/regime', lang)} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
             <span class="text-ink-2">{tr(lang, '宏观体制')}</span>
             <span class="shrink-0 font-semibold text-ink">{regimeSnap ? `${lang === 'en' ? '"' : '「'}${regimeText}${lang === 'en' ? '"' : '」'} ${regimeSnap.confidence}%` : tr(lang, '未就绪')}</span>
           </a>
-          <a href={lang === 'en' ? '/en/method#consensus' : '/analysis/macro-consensus'} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
+          <a href={localizedPath('/analysis/macro-consensus', lang)} class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-2">
             <span class="text-ink-2">{tr(lang, '共识评分构成')}</span>
             <span class="shrink-0 text-xs text-info">{tr(lang, '五维 Z-Score 明细 →')}</span>
           </a>
@@ -181,7 +173,7 @@ const regimeText = regimeSnap
 
       <p class="text-xs leading-relaxed text-ink-3">
         {tr(lang, '本页为多模块预计算结果的周度聚合视图，数据每日更新（本页取各端点最新快照）；每日级信号与配置倾向见')}
-        <a href={lang === 'en' ? '/en/signal-board' : '/signal-board'} class="text-info hover:text-accent-hover">{tr(lang, '宏观信号板')}</a>{lang === 'en' ? '. ' : '。'}{tr(lang, '仅供研究参考，不构成投资建议。')}
+        <a href={localizedPath('/signal-board', lang)} class="text-info hover:text-accent-hover">{tr(lang, '宏观信号板')}</a>{lang === 'en' ? '. ' : '。'}{tr(lang, '仅供研究参考，不构成投资建议。')}
       </p>
     </div>
   )}

@@ -1,68 +1,53 @@
 export const prerender = false
 
-import { query, queryOne } from '../../../../lib/db'
-import { toDateStr } from '../../../../lib/date'
+import { loadAssetPrices, loadSeries, loadTable } from '../../../../lib/data'
 import { withCache } from '../../../../lib/cache'
 import type { Anomaly, BacktestSnapshot, BacktestSummary } from '../../../../lib/core'
 
 // 「一年前」基期的最大允许偏差：月频序列发布常滞后数周，超窗视为基期缺失
 const YoY_WINDOW_DAYS = 45
 
-// 同 regime.json：只在「查询成功但无记录」时返回 null；DB 连接/查询失败向上抛，
+// 同 regime.json：只在「序列无记录」时返回 null；静态文件读取失败向上抛，
 // 由外层统一返回 500，避免全空 anomalies 以 200 被边缘缓存保存。
-async function yoyAtDate(code: string, asOf: string, region: string = 'US'): Promise<number | null> {
-  const rows = await query<any>(
-    `SELECT d.period_date, d.value FROM indicator_data d
-     JOIN indicators i ON i.id = d.indicator_id
-     WHERE i.code = ? AND i.region = ? AND d.period_date <= ? AND d.value IS NOT NULL
-     ORDER BY d.period_date DESC LIMIT 24`,
-    [code, region, asOf]
-  )
-  if (!rows || rows.length < 2) return null
-  const current = Number(rows[0].value)
-  const asOfMs = new Date(toDateStr(rows[0].period_date)).getTime()
+async function yoyAtDate(code: string, asOf: string, _region: string = 'US'): Promise<number | null> {
+  const rows = await loadSeries(code, 0)
+  const recent: { date: string; value: number }[] = []
+  for (let i = rows.length - 1; i >= 0 && recent.length < 24; i--) {
+    if (rows[i].date <= asOf) recent.push(rows[i])
+  }
+  if (recent.length < 2) return null
+  const current = recent[0].value
+  const asOfMs = new Date(recent[0].date).getTime()
   const yearAgoTargetMs = asOfMs - 365.25 * 24 * 3600 * 1000
   let yearAgo: number | null = null
   let minDiff = Number.POSITIVE_INFINITY
-  for (const r of rows) {
-    const diff = Math.abs(new Date(toDateStr(r.period_date)).getTime() - yearAgoTargetMs)
-    if (diff < minDiff) { minDiff = diff; yearAgo = Number(r.value) }
+  for (const r of recent) {
+    const diff = Math.abs(new Date(r.date).getTime() - yearAgoTargetMs)
+    if (diff < minDiff) { minDiff = diff; yearAgo = r.value }
   }
   // 基期距「一年前」过远（序列历史不足或断档）→ 不产出失真的同比
   if (yearAgo == null || yearAgo === 0 || minDiff > YoY_WINDOW_DAYS * 24 * 3600 * 1000) return null
   return +(((current - yearAgo) / yearAgo) * 100).toFixed(2)
 }
 
-async function latestVal(code: string, region: string = 'US'): Promise<number | null> {
-  const row = await queryOne<any>(
-    `SELECT d.value FROM indicator_data d
-     JOIN indicators i ON i.id = d.indicator_id
-     WHERE i.code = ? AND i.region = ? AND d.value IS NOT NULL
-     ORDER BY d.period_date DESC LIMIT 1`,
-    [code, region]
-  )
-  return row ? Number(row.value) : null
+async function latestVal(code: string, _region: string = 'US'): Promise<number | null> {
+  const rows = await loadSeries(code, 1)
+  return rows.length ? rows[rows.length - 1].value : null
 }
 
 async function latestYoY(code: string, region: string = 'US'): Promise<number | null> {
   return yoyAtDate(code, new Date().toISOString().slice(0, 10), region)
 }
 
-async function valNDaysAgo(code: string, offset: number, region: string = 'US'): Promise<number | null> {
-  const row = await queryOne<any>(
-    `SELECT d.value FROM indicator_data d
-     JOIN indicators i ON i.id = d.indicator_id
-     WHERE i.code = ? AND i.region = ? AND d.value IS NOT NULL
-     ORDER BY d.period_date DESC LIMIT 1 OFFSET ?`,
-    [code, region, offset]
-  )
-  return row ? Number(row.value) : null
+async function valNDaysAgo(code: string, offset: number, _region: string = 'US'): Promise<number | null> {
+  const rows = await loadSeries(code, offset + 1)
+  return rows.length > offset ? rows[rows.length - 1 - offset].value : null
 }
 
 async function detectAnomalies(): Promise<Anomaly[]> {
   const anomalies: Anomaly[] = []
 
-  // 全部查询互相独立，一次性并行发出（Neon WebSocket 每查询一个往返，串行链线性放大延迟）
+  // 各序列读取互相独立，一次性并行发出（isolate 级缓存共享，冷启动只读一次文件）
   const [dgs10, dgs2, vix, bbb, cpi, fedfunds, cfnai, dfii10, t10yie, vixPrev] = await Promise.all([
     latestVal('DGS10'),
     latestVal('DGS2'),
@@ -224,18 +209,14 @@ async function handleBacktest(url: URL): Promise<Response> {
       )
     }
 
-    // 直接读取预计算的回测数据（1次查询，替代原来1200+次查询）
-    const snapshots = await query<any>(
-      `SELECT snapshot_date as date, regime, label, confidence, sp500_price,
-              fwd_return_1m, fwd_return_3m, fwd_return_6m, fwd_return_12m
-       FROM regime_snapshots
-       WHERE snapshot_date BETWEEN ? AND ?
-       ORDER BY snapshot_date ASC`,
-      [startDate, endDate]
-    )
+    // 直接读取预计算快照，按日期区间切片
+    const allSnapshots = await loadTable<any>('regime_snapshots')
+    const snapshots = allSnapshots
+      .filter((s) => String(s.date) >= startDate && String(s.date) <= endDate)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
 
     const snapshotsFormatted: BacktestSnapshot[] = snapshots.map((s: any) => ({
-      date: toDateStr(s.date),
+      date: String(s.date).slice(0, 10),
       regime: s.regime,
       label: s.label,
       confidence: s.confidence,
@@ -261,28 +242,11 @@ async function handleBacktest(url: URL): Promise<Response> {
       ]
       const snapshotDates = snapshotsFormatted.map((s) => s.date)
       if (snapshotDates.length === 0) throw new Error('无快照，跳过多指数序列')
-      // 只取快照起点（往前留一个月缓存）之后的行情，避免拉取全量历史（^GSPC 达上万行）
-      const priceFloor = new Date(snapshotDates[0])
-      priceFloor.setMonth(priceFloor.getMonth() - 1)
-      const priceFloorStr = toDateStr(priceFloor)
       const priceRowsList = await Promise.all(
-        INDEX_LIST.map((idx) =>
-          query<any>(
-            `SELECT ap.trade_date, ap.close_price
-             FROM asset_prices ap
-             JOIN assets a ON a.id = ap.asset_id
-             WHERE a.symbol = ? AND ap.close_price IS NOT NULL AND ap.close_price > 0
-               AND ap.trade_date >= ?
-             ORDER BY ap.trade_date ASC`,
-            [idx.symbol, priceFloorStr]
-          )
-        )
+        INDEX_LIST.map((idx) => loadAssetPrices(idx.symbol))
       )
       const sortedList = priceRowsList.map((priceRows) =>
-        priceRows.map((r: any) => ({
-          date: toDateStr(r.trade_date),
-          price: Number(r.close_price),
-        }))
+        priceRows.map((r) => ({ date: r.date, price: r.close }))
       )
       for (const idx of INDEX_LIST) {
         const sorted = sortedList[INDEX_LIST.indexOf(idx)]
@@ -298,49 +262,39 @@ async function handleBacktest(url: URL): Promise<Response> {
       console.warn('[RegimeBacktest] 多指数价格不可用', e.message)
     }
 
-    // 预计算的多指数汇总统计 + 直接读取预计算的汇总统计（并行，单表失败不拖垮整个接口）
-    const safeSummaryQuery = async (sqlStr: string, values: any[]) => {
+    // 预计算汇总统计（并行，单表失败不拖垮整个接口）
+    const safeSummary = async (name: string): Promise<any[]> => {
       try {
-        return await query<any>(sqlStr, values)
+        const rows = await loadTable<any>(name)
+        const inRange = rows.filter(
+          (s) => String(s.period_start) >= startDate && String(s.period_end) <= endDate,
+        )
+        if (!inRange.length) return []
+        // 只取最新一段 (period_start, period_end)：历史多次同步会留下多段区间，
+        // 若不加此限定，同一指数同一体制会重复出现多行（表格"叠加"）。
+        let bestEnd = '', bestStart = ''
+        for (const s of inRange) {
+          if (s.period_end > bestEnd || (s.period_end === bestEnd && s.period_start > bestStart)) {
+            bestEnd = s.period_end
+            bestStart = s.period_start
+          }
+        }
+        return inRange.filter((s) => s.period_start === bestStart && s.period_end === bestEnd)
       } catch (e: any) {
-        console.warn('[RegimeBacktest] 汇总表查询失败', e.message)
+        console.warn('[RegimeBacktest] 汇总读取失败', e.message)
         return []
       }
     }
     let indexSummaries: { symbol: string; nameZh: string; rows: BacktestSummary[] }[] = []
     let summaries: BacktestSummary[] = []
     const [idxSumRawResult, summariesRawResult] = await Promise.all([
-      safeSummaryQuery(
-        // 只取最新一段 (period_start, period_end)：历史多次同步会留下多段区间，
-        // 若不加此限定，同一指数同一体制会重复出现多行（表格"叠加"）。
-        `SELECT index_symbol, index_name_zh, regime, label, count, avg_confidence,
-                avg_return_1m, avg_return_3m, avg_return_6m, avg_return_12m,
-                win_rate_1m, win_rate_3m, win_rate_6m, win_rate_12m
-         FROM regime_index_summaries
-         WHERE (period_start, period_end) = (
-                 SELECT period_start, period_end
-                 FROM regime_index_summaries
-                 WHERE period_start >= ? AND period_end <= ?
-                 ORDER BY period_end DESC, period_start DESC
-                 LIMIT 1
-               )
-         ORDER BY index_symbol ASC, count DESC`,
-        [startDate, endDate]
+      safeSummary('regime_index_summaries').then((rows) =>
+        rows.sort((a, b) =>
+          String(a.index_symbol).localeCompare(String(b.index_symbol)) || Number(b.count) - Number(a.count),
+        ),
       ),
-      safeSummaryQuery(
-        `SELECT regime, label, count, avg_confidence,
-                avg_return_1m, avg_return_3m, avg_return_6m, avg_return_12m,
-                win_rate_1m, win_rate_3m, win_rate_6m, win_rate_12m
-         FROM regime_backtest_summaries
-         WHERE (period_start, period_end) = (
-                 SELECT period_start, period_end
-                 FROM regime_backtest_summaries
-                 WHERE period_start >= ? AND period_end <= ?
-                 ORDER BY period_end DESC, period_start DESC
-                 LIMIT 1
-               )
-         ORDER BY count DESC`,
-        [startDate, endDate]
+      safeSummary('regime_backtest_summaries').then((rows) =>
+        rows.sort((a, b) => Number(b.count) - Number(a.count)),
       ),
     ])
     try {

@@ -5,10 +5,11 @@
 ## 技术栈
 
 - **前端/服务**: Astro + React + ECharts，部署在 Cloudflare Workers
-- **数据库**: Supabase (PostgreSQL) — 建表执行 [sync/supabase_schema.sql](sync/supabase_schema.sql)
-  - 读写通路是混合的：运行时（SSR API）经 Supavisor 连接池用 `@neondatabase/serverless` 的 WebSocket 协议；`sync/` 脚本用 psycopg2 直连。两者共用同一套表。
-- **数据同步**: `sync/` Python 脚本（yfinance / FRED / gold-api），自动写入 Supabase
-- **CI/CD**: GitHub Actions 每交易日自动同步数据
+- **数据存储**: 纯静态 JSON（`public/data/`），由 Workers Static Assets 的 `ASSETS` 绑定读取，**无数据库、无运行时连接**
+  - 数据目录结构见 [sync/README.md](sync/README.md) 第 1 节；运行时读取层为 `src/lib/data.ts`
+  - 指标序列按 `series/<CODE>.json` 拆分，预计算分析按 `analysis/<ENDPOINT>.json` 拆分，其余表在 `tables/` 下
+- **数据同步**: `sync/` Python 脚本（yfinance / FRED / gold-api），每日产出静态 JSON 并提交回 `main`
+- **CI/CD**: GitHub Actions 每交易日自动同步 → 提交 `public/data` → 触发 Deploy 工作流构建并发布
 
 ## 功能模块
 
@@ -22,9 +23,12 @@
 
 ```bash
 npm install
-# .env 内设置 DATABASE_URL（Supabase Session Pooler 连接串）
+# 需要样例数据时，在本地跑一次同步（需 FRED_API_KEY）：
+# cd sync && python run_sync.py --group daily
 npm run dev
 ```
+
+运行时若 `public/data/` 为空，动态 API 会返回 500/503，等待首次同步完成即可。
 
 ## SEO
 
@@ -52,7 +56,7 @@ SITE_URL=https://preview.example.com npm run build
 
 ## 数据同步脚本
 
-生产数据由 `sync/` 目录下的独立 Python 脚本写入 Supabase（PostgreSQL），脚本自带连接、SQL 适配层、日志记录和重试机制。
+生产数据由 `sync/` 目录下的独立 Python 脚本产出为 `public/data/**.json`，脚本自带原子文件写入、增量合并、日志记录和重试机制。
 
 ### 同步任务
 
@@ -74,6 +78,7 @@ python run_sync.py --list         # 查看所有任务
 数据同步通过 GitHub Actions 自动执行：
 - **触发时间**: 每交易日 UTC 23:30（美东冬令时 18:30 / 夏令时 19:30，北京时间次日 07:30）——必须在美国收盘与 FRED 当日数据发布之后，否则会把盘中价写成当日收盘
 - **手动触发**: GitHub Actions 页面点击 "Run workflow"
+- **数据发布**: 同步成功后把 `public/data/` 提交回 `main`，由 `deploy.yml` 自动构建并部署到 Cloudflare Workers
 - **日志**: 运行日志上传为 Artifact，保留 14 天；同步失败时自动开 GitHub issue 提醒
 
 详见 [sync/README.md](sync/README.md) 获取更多配置说明。

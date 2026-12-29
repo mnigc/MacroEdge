@@ -7,7 +7,7 @@ sync_global_liquidity），每个脚本只声明自己
 需要的指标 key=(code, region)；真正的取数逻辑集中在本文件：
 
   * 指标定义（中文名/单位/频率/数据源）自动 UPSERT 进 `indicators` 表
-  * 依据 `indicator_data` 已有最新日期做增量拉取（--full 可全量回补）
+  * 依据 `series/<CODE>.json` 已有最新日期做增量拉取（--full 可全量回补）
   * 同一次 run_sync 进程内，跨模块共用的指标（DGS10 / VIXCLS / DFII10 …）只拉一次
 
 用法:
@@ -23,8 +23,8 @@ import requests
 
 from sync_base import (
     SyncError,
-    _setup_logger, get_conn, write_sync_log, with_retry, safe_dec,
-    patch_cn_proxy, bulk_upsert,
+    _setup_logger, write_sync_log, with_retry, safe_dec,
+    patch_cn_proxy, save_indicator_defs, latest_series_date, upsert_series,
 )
 
 
@@ -247,66 +247,24 @@ def _to_period(v):
 
 
 def ensure_defs(keys):
-    """把注册表里的定义 UPSERT 进 indicators 表。"""
+    """把注册表里的定义写入 indicators.json。"""
     if not keys:
         return
-    sql = (
-        "INSERT INTO indicators (code, region, name_zh, name_en, category, sub_category, "
-        "unit, frequency, source, description, is_active) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-        "ON DUPLICATE KEY UPDATE name_zh=VALUES(name_zh), name_en=VALUES(name_en), "
-        "category=VALUES(category), sub_category=VALUES(sub_category), unit=VALUES(unit), "
-        "frequency=VALUES(frequency), source=VALUES(source), description=VALUES(description), "
-        "is_active=VALUES(is_active)"
-    )
-    params = []
+    defs = {}
     for key in keys:
         spec = INDICATORS[key]
-        src = "FRED"
-        params.append((
-            key[0], key[1], spec["zh"], spec["en"], spec["cat"], spec["sub"],
-            spec["unit"], spec["freq"], src, describe(spec), 1,
-        ))
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            try:
-                cur.executemany(sql, params)
-            except Exception as e:
-                log.warning("批量注册指标失败，退化为逐行: %s", e)
-                # executemany 失败会中止当前事务，不 rollback 的话
-                # 后续每行 execute 都会抛 InFailedSqlTransaction
-                conn.rollback()
-                for p in params:
-                    try:
-                        cur.execute(sql, p)
-                    except Exception as e2:
-                        log.warning("  注册 %s/%s 失败: %s", p[0], p[1], e2)
-        conn.commit()
+        defs[key_str(key)] = {
+            "code": key[0], "region": key[1],
+            "nameZh": spec["zh"], "nameEn": spec["en"],
+            "category": spec["cat"], "subCategory": spec["sub"],
+            "unit": spec["unit"], "frequency": spec["freq"],
+            "source": "FRED", "description": describe(spec), "isActive": 1,
+        }
+    save_indicator_defs(defs)
 
 
-def get_indicator_id(code, region):
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT id FROM indicators WHERE code = %s AND region = %s LIMIT 1",
-                (code, region),
-            )
-            row = cur.fetchone()
-    return row["id"] if row else None
-
-
-def latest_period(indicator_id):
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT MAX(period_date) AS d FROM indicator_data WHERE indicator_id = %s",
-                (indicator_id,),
-            )
-            row = cur.fetchone()
-    d = (row or {}).get("d")
-    if not d:
-        return None
-    return str(d)[:10]
+def latest_period(code):
+    return latest_series_date(code)
 
 
 # =====================================================================
@@ -354,29 +312,18 @@ def fetch_fred(series_id, start_date=DEFAULT_START):
 # =====================================================================
 # 同步引擎
 # =====================================================================
-def _upsert(indicator_id, rows):
+def _upsert(code, rows):
     if not rows:
         return 0
-    payload = [(indicator_id, d, v) for d, v in rows]
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            return bulk_upsert(
-                conn, cur, "indicator_data",
-                ["indicator_id", "period_date", "value"],
-                payload, ["indicator_id", "period_date"], ["value"],
-            )
+    return upsert_series(code, rows)
 
 
 def _sync_one(key, full=False):
     spec = INDICATORS[key]
-    ind_id = get_indicator_id(key[0], key[1])
-    if ind_id is None:
-        raise RuntimeError("indicators 表缺少 %s" % key_str(key))
-
     if full:
         start = DEFAULT_START
     else:
-        last = latest_period(ind_id)
+        last = latest_period(key[0])
         if last is None:
             start = DEFAULT_START
         else:
@@ -391,7 +338,7 @@ def _sync_one(key, full=False):
         log.warning("%s 无新增数据（起点 %s）", key_str(key), start)
         return 0
 
-    n = _upsert(ind_id, rows)
+    n = _upsert(key[0], rows)
     log.info("%s 写入 %d 条（最新 %s）", key_str(key), n, rows[-1][0])
     return n
 

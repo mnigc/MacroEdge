@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { t, type Lang } from '../../i18n'
+import { localizedPath, t, type Lang } from '../../i18n'
 import { DIRECTION_EN, REGIME_EN, REGIME_SIGNAL_EN } from '../../i18n/terms'
 
 /**
@@ -119,7 +119,7 @@ function ConsensusTile({ d, lang }: { d: PulseData['consensus']; lang: Lang }) {
   const series = (d?.riskSeries ?? []).filter((v): v is number => typeof v === 'number' && Number.isFinite(v)).slice(-48)
 
   return (
-    <a className="hp-tile" href={lang === 'en' ? '/en/method#consensus' : '/analysis/macro-consensus'}>
+    <a className="hp-tile" href={localizedPath('/analysis/macro-consensus', lang)}>
       <div className="hp-tile-head">
         <span className="hp-label">{t(lang, 'pulse.consensus')}</span>
         <span className="hp-arrow" aria-hidden="true">↗</span>
@@ -157,7 +157,7 @@ function RegimeTile({ d, lang }: { d: PulseData['regime']; lang: Lang }) {
   const label = d ? (lang === 'en' ? REGIME_EN[d.regime] ?? d.label : d.label) : null
 
   return (
-    <a className="hp-tile" href={lang === 'en' ? '/en/method#regime' : '/signals/regime'}>
+    <a className="hp-tile" href={localizedPath('/signals/regime', lang)}>
       <div className="hp-tile-head">
         <span className="hp-label">{t(lang, 'pulse.regime')}</span>
         <span className="hp-arrow" aria-hidden="true">↗</span>
@@ -193,7 +193,7 @@ function LiquidityTile({ d, lang }: { d: PulseData['liquidity']; lang: Lang }) {
   const tone = d == null ? 'neutral' : d.percentile5y >= 60 ? 'up' : d.percentile5y <= 40 ? 'down' : 'neutral'
 
   return (
-    <a className="hp-tile" href={lang === 'en' ? '/en/method#liquidity' : '/indicators/global-liquidity'}>
+    <a className="hp-tile" href={localizedPath('/indicators/global-liquidity', lang)}>
       <div className="hp-tile-head">
         <span className="hp-label">{t(lang, 'pulse.liquidity')}</span>
         <span className="hp-arrow" aria-hidden="true">↗</span>
