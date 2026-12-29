@@ -6,7 +6,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { SignalBoardDashboard } from '../../components/signals/SignalBoardDashboard'
 
 const description =
-  'The conclusion layer of the macro research terminal: aggregates gold, macro regime, risk anomalies, credit spreads, yield curve, leading indicators and cross-asset signals into a weighted allocation tilt with rationale. Updated daily.'
+  'The conclusion layer of the macro research terminal: aggregates gold, macro regime, risk anomalies, credit spreads, yield curve, leading indicators and cross-asset signals into an equal-weighted allocation tilt across all loaded signals (neutral votes included). Updated daily.'
 
 const jsonLd = [
   {
@@ -46,7 +46,7 @@ const breadcrumb = [
   <div class="animate-enter">
     <PageHeader
       title="Macro Signal Board · Composite Allocation Score"
-      subtitle="Conclusion layer · weighted multi-source signals → allocation tilt (scoring detailed on the Macro Consensus page) · Research only"
+      subtitle="Conclusion layer · equal-weighted signal votes (incl. neutral) → allocation tilt · Research only"
     />
     <SignalBoardDashboard lang="en" client:visible />
   </div>

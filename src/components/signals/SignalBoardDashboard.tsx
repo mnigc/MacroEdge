@@ -26,7 +26,15 @@ interface Aggregate {
   score: number
   label: string
   stance: string
+  /** 有效模块数（非 pending、非 error），作为等权分母 */
   count: number
+  /** 模块槽位总数 */
+  total: number
+  posCount: number
+  negCount: number
+  neutralCount: number
+  /** 有效模块数是否过半：避免大面积加载失败时小样本决定方向 */
+  coverageOk: boolean
 }
 
 interface Tiles {
@@ -362,54 +370,82 @@ function SourceStatusBar({
 /* --------------------------------------------------------------------------- */
 
 function computeAggregate(rows: SignalInput[], lang: Lang = 'zh'): Aggregate {
-  // 等权聚合：每个参与信号只贡献方向（-1/0/1），置信度仅用于展示，
-  // 不再作为权重（避免某模块因硬编码置信度获得额外投票权）。
-  const active = rows.filter(
-    (r) => !r.pending && !r.error && r.direction !== 0 && Number.isFinite(r.confidence),
-  )
-  const totalW = active.length
-  const score =
-    totalW > 0
-      ? (active.reduce((s, r) => s + r.direction, 0) / totalW) * 100
-      : 0
+  // 等权聚合：所有成功加载的模块各占一票（多 +1 / 空 -1 / 中性 0），分母为有效模块数。
+  // 中性不再从分母剔除——否则「1 路看多、8 路中性」会被算成 +100。
+  // 加载失败/未就绪属于「无数据」而非中性观点，不进分母；置信度仅展示、不作权重。
+  const valid = rows.filter((r) => !r.pending && !r.error)
+  const total = rows.length
+  const count = valid.length
+  const pos = valid.filter((r) => r.direction > 0)
+  const neg = valid.filter((r) => r.direction < 0)
+  const posCount = pos.length
+  const negCount = neg.length
+  const neutralCount = count - posCount - negCount
+  const coverageOk = count >= Math.ceil(total / 2)
+  const score = count > 0 ? ((posCount - negCount) / count) * 100 : 0
   const sN = Math.round(score)
   const label =
-    sN >= 50
-      ? tr(lang, '显著风险偏好')
-      : sN >= 15
-        ? tr(lang, '风险偏好偏强')
-        : sN > -15
-          ? tr(lang, '中性震荡')
-          : sN > -50
-            ? tr(lang, '谨慎防守')
-            : tr(lang, '显著防守')
-  // 推演理由从实际参与投票的信号动态生成——写死的模板曾出现「体制偏弱」与复苏·偏多卡片
-  // 当场矛盾的情况（压分的是哪几路就点名哪几路）。
+    !coverageOk
+      ? tr(lang, '样本不足')
+      : sN >= 50
+        ? tr(lang, '显著风险偏好')
+        : sN >= 15
+          ? tr(lang, '风险偏好偏强')
+          : sN > -15
+            ? tr(lang, '中性震荡')
+            : sN > -50
+              ? tr(lang, '谨慎防守')
+              : tr(lang, '显著防守')
   const names = (mods: string[]) =>
     mods.length > 3 ? mods.slice(0, 3).join(' / ') + tr(lang, ' 等') : mods.join(' / ')
-  const pos = active.filter((r) => r.direction > 0).map((r) => r.module)
-  const neg = active.filter((r) => r.direction < 0).map((r) => r.module)
-  let stance = ''
-  if (sN >= 15)
-    stance =
-      (lang === 'en'
-        ? `Bullish signals dominate (${names(pos)}${neg.length > 0 ? `, outweighing ${names(neg)} risk warnings` : ''}), `
-        : `多头信号占主导（${names(pos)}${neg.length > 0 ? `，压过${names(neg)}的风险警示` : ''}），`) +
-      tr(lang, '市场内部数据偏暖，风险资产（股票/商品）相对占优，增长与盈利预期未现逆转。')
+  const posNames = pos.map((r) => r.module)
+  const negNames = neg.map((r) => r.module)
+
+  // 推演只陈述真实票数与模块名称，不再附加「增长与盈利预期未现逆转」等未经信号验证的套话。
+  const facts =
+    lang === 'en'
+      ? `Of ${count} active signals: ${posCount} bullish${posCount ? ` (${names(posNames)})` : ''}, ${negCount} bearish${negCount ? ` (${names(negNames)})` : ''}, ${neutralCount} neutral. `
+      : `有效 ${count} 路信号中，${posCount} 路偏多${posCount ? `（${names(posNames)}）` : ''}、${negCount} 路偏空${negCount ? `（${names(negNames)}）` : ''}、${neutralCount} 路中性。`
+  let read = ''
+  if (!coverageOk)
+    read =
+      lang === 'en'
+        ? `Only ${count}/${total} signals loaded — insufficient coverage, treat directional readings as unconfirmed.`
+        : `仅 ${count}/${total} 路信号就绪，数据覆盖不足，结论暂不作方向性参考。`
+  else if (sN >= 15)
+    read =
+      lang === 'en'
+        ? neutralCount >= posCount + negCount
+          ? 'Bullish votes lead modestly, but neutral signals still outnumber directional ones — broad risk-on consensus has not formed.'
+          : 'Bullish signals lead, though opposing risk warnings remain — avoid overextending exposure.'
+        : neutralCount >= posCount + negCount
+          ? '多头略占上风，但中性信号仍占多数，尚未形成广泛的多头共识。'
+          : '多头信号占优，但仍有反向风险警示，仓位不宜过度激进。'
   else if (sN > -15)
-    stance =
-      pos.length > 0 && neg.length > 0
-        ? lang === 'en'
-          ? `Bullish and bearish signals are mixed (bullish: ${names(pos)}; bearish: ${names(neg)}), with no consistent direction. Maintain a neutral position and wait for flow/price confirmation.`
-          : `信号多空交织（多头：${names(pos)}；空头：${names(neg)}），无一致方向，建议维持中性仓位并等待资金/价格确认。`
-        : tr(lang, '信号多空交织，无一致方向，建议维持中性仓位并等待资金/价格确认。')
+    read =
+      lang === 'en'
+        ? neutralCount >= posCount + negCount
+          ? 'Most signals are neutral with no clear consensus — stay balanced and wait for directional confirmation.'
+          : 'Bullish and bearish signals are mixed with no net majority — keep a balanced stance and wait for confirmation.'
+        : neutralCount >= posCount + negCount
+          ? '多数信号处于中性状态，方向共识不足，以均衡观察为主，等待更明确的方向确认。'
+          : '多空信号交织、净方向不明显，建议维持均衡仓位，等待进一步确认。'
   else
-    stance =
-      (lang === 'en'
-        ? `Risk signals dominate (${names(neg)}${pos.length > 0 ? `, outweighing ${names(pos)} bullish evidence` : ''}), `
-        : `风险信号占主导（${names(neg)}${pos.length > 0 ? `，压过${names(pos)}的偏多证据` : ''}），`) +
-      tr(lang, '优先控制回撤，保留现金与避险资产。')
-  return { score: sN, label, stance, count: active.length }
+    read =
+      lang === 'en'
+        ? 'Defensive signals dominate — prioritize drawdown control and preserve liquidity.'
+        : '偏空/防守信号占主导，优先控制组合回撤并保留流动性。'
+
+  const pendingNote =
+    count < total
+      ? lang === 'en'
+        ? ` (${total - count} more loading)`
+        : `（另有 ${total - count} 路加载中，结果会继续更新）`
+      : ''
+  return {
+    score: sN, label, stance: facts + read + pendingNote,
+    count, total, posCount, negCount, neutralCount, coverageOk,
+  }
 }
 
 /* --------------------------- 配置倾向（结论层） --------------------------- */
@@ -426,35 +462,48 @@ const TILT_LABEL: Record<Tilt, string> = { over: '超配', neutral: '中性', un
 const TILT_TONE: Record<Tilt, string> = { over: 'text-up', neutral: 'text-ink-2', under: 'text-down' }
 
 /**
- * 按「信号 → 资产」的传导方向把参与信号加权到 [-1,1]：
- * 正值 = 支持超配该资产。每类资产只吃语义明确的信号，避免黑箱总分复用到所有资产。
+ * 按「信号 → 资产」的传导方向对已加载信号做加权平均到 [-1,1]（中性贡献 0 且计入权重）：
+ * 正值 = 支持超配该资产。只有全部模块加载完成且有效覆盖过半时才给出方向性超配/低配。
  */
-function computeAllocation(rows: SignalInput[], agg: Aggregate, lang: Lang = 'zh'): AllocItem[] {
-  const usable = rows.filter((r) => !r.pending && !r.error && r.direction !== 0)
-  const signed = (ids: string[], sign = 1, weight = (_r: SignalInput) => 1) => {
+function computeAllocation(
+  rows: SignalInput[],
+  agg: Aggregate,
+  lang: Lang = 'zh',
+  detailsDone = true,
+): AllocItem[] {
+  const loaded = rows.filter((r) => !r.pending && !r.error)
+  const weightedSigned = (weights: Record<string, number>, sign = 1) => {
     let num = 0
     let den = 0
-    for (const r of usable) {
-      if (!ids.includes(r.id)) continue
-      const w = weight(r)
+    for (const r of loaded) {
+      const w = weights[r.id]
+      if (!w) continue
       num += r.direction * w * sign
       den += w
     }
     return den > 0 ? num / den : null
   }
+  const canTilt = agg.coverageOk && detailsDone
   const classify = (v: number | null): Tilt =>
-    v == null ? 'neutral' : v >= 0.3 ? 'over' : v <= -0.3 ? 'under' : 'neutral'
-  const parts = (ids: string[]) =>
-    usable.filter((r) => ids.includes(r.id)).map((r) => r.module).join(' + ') || tr(lang, '暂无参与信号')
+    !canTilt || v == null ? 'neutral' : v >= 0.3 ? 'over' : v <= -0.3 ? 'under' : 'neutral'
+  const dirWord = (d: Dir) =>
+    d > 0 ? tr(lang, '偏多') : d < 0 ? tr(lang, '偏空') : tr(lang, '中性')
+  const parts = (ids: string[]) => {
+    const m = loaded.filter((r) => ids.includes(r.id))
+    return m.length > 0
+      ? m.map((r) => `${r.module}（${dirWord(r.direction)}）`).join(' + ')
+      : tr(lang, '加载中…')
+  }
 
-  // 股票/风险资产：直接用综合分（board 的全部信号）
+  // 股票/风险资产：直接用综合分（board 的全部有效信号）
   const eqV = agg.count > 0 ? agg.score / 100 : null
-  // 黄金：自身定价信号 + 流动性传导（扩表利多黄金）
-  const goldRaw = signed(['gold'], 1)
-  const goldLiq = signed(['liquidity'], 1, () => 0.5)
-  const goldV = goldRaw != null && goldLiq != null ? (goldRaw + goldLiq) / 2 : goldRaw ?? goldLiq
+  // 黄金：自身定价信号为主（权重 1）+ 流动性传导（扩表利多黄金，权重 0.5）。
+  // 黄金自身信号为中性/缺失时，不单凭流动性给出超配/低配。
+  const goldV = weightedSigned({ gold: 1, liquidity: 0.5 })
+  const goldOwnDir = loaded.find((r) => r.id === 'gold')?.direction ?? 0
+  const goldTilt = goldOwnDir !== 0 ? classify(goldV) : 'neutral'
   // 国债等防守债券：信用/风险信号走避险方向（risk_off → 利多债券 = 取反）
-  const bondV = signed(['credit-stress', 'yield-curve', 'anomalies'], -1)
+  const bondV = weightedSigned({ 'credit-stress': 1, 'yield-curve': 1, anomalies: 1 }, -1)
   // 现金：整体防守时超配（等待成本低的期权价值），进攻时低配
   const cashV = agg.count > 0 ? (agg.score <= -15 ? 0.5 : agg.score >= 15 ? -0.5 : 0) : null
 
@@ -462,28 +511,33 @@ function computeAllocation(rows: SignalInput[], agg: Aggregate, lang: Lang = 'zh
     {
       asset: tr(lang, '股票 / 风险资产'),
       tilt: classify(eqV),
-      basis: lang === 'en'
-        ? `Equal-weighted composite · ${agg.count} signals → ${agg.label}`
-        : `等权综合评分 ${agg.count} 路信号 → ${agg.label}`,
+      basis:
+        lang === 'en'
+          ? `Net votes ${agg.posCount - agg.negCount >= 0 ? '+' : ''}${agg.posCount - agg.negCount} (${agg.posCount}B / ${agg.negCount}S / ${agg.neutralCount}N) → ${agg.label}`
+          : `净票差 ${agg.posCount - agg.negCount >= 0 ? '+' : ''}${agg.posCount - agg.negCount}（${agg.posCount} 多 / ${agg.negCount} 空 / ${agg.neutralCount} 中性）→ ${agg.label}`,
     },
     {
       asset: tr(lang, '黄金'),
-      tilt: classify(goldV),
+      tilt: goldTilt,
       basis: `${tr(lang, '依据：')}${parts(['gold', 'liquidity'])}`,
     },
     {
       asset: tr(lang, '国债 / 防守债券'),
       tilt: classify(bondV),
-      basis: `${tr(lang, '依据：')}${parts(['credit-stress', 'yield-curve', 'anomalies'])}${tr(lang, '（避险方向）')}`,
+      basis:
+        lang === 'en'
+          ? `Defensive direction · ${parts(['credit-stress', 'yield-curve', 'anomalies'])}`
+          : `依据：${parts(['credit-stress', 'yield-curve', 'anomalies'])} · 偏空/避险利多债券`,
     },
     {
       asset: tr(lang, '现金'),
       tilt: classify(cashV),
-      basis: agg.count > 0
-        ? lang === 'en'
-          ? `Overall stance ${agg.label}, keep reallocation optionality in defensive phases`
-          : `整体立场 ${agg.label}，防守期保留再配置期权`
-        : tr(lang, '暂无信号'),
+      basis:
+        agg.count > 0
+          ? lang === 'en'
+            ? `Composite ${agg.label} (${agg.score >= 0 ? '+' : ''}${agg.score}); cash tilts only on strong conviction`
+            : `综合立场 ${agg.label}（${agg.score >= 0 ? '+' : ''}${agg.score}），仅在明显防守/进攻时偏离中性`
+          : tr(lang, '暂无信号'),
     },
   ]
 }
@@ -752,7 +806,7 @@ export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
   useEffect(load, [])
 
   const agg = useMemo(() => computeAggregate(signals, lang), [signals, lang])
-  const alloc = useMemo(() => computeAllocation(signals, agg, lang), [signals, agg, lang])
+  const alloc = useMemo(() => computeAllocation(signals, agg, lang, detailsDone), [signals, agg, lang, detailsDone])
   const staleDays = staleDaysOf(updatedAt, Date.now())
   const failedCount = sources.filter((s) => s.state === 'failed').length
   const isLoading = !essentialsDone || !detailsDone
@@ -826,7 +880,9 @@ export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
             </div>
             <div className="min-w-0">
               <div className="font-mono text-2xs text-ink-3">
-                {agg.count}{tr(lang, ' 路实体信号加权 · 权重 = 信号置信度')}
+                {lang === 'en'
+                  ? `Equal-weighted ${agg.count}/${agg.total} loaded · ${agg.posCount} bull / ${agg.negCount} bear / ${agg.neutralCount} neutral`
+                  : `等权投票 ${agg.count}/${agg.total} 路已加载 · ${agg.posCount} 多 / ${agg.negCount} 空 / ${agg.neutralCount} 中性`}
                 {updatedLabel && (
                   <span className="ml-2 text-ink-3/80">{tr(lang, '更新于 ')}{updatedLabel}</span>
                 )}
@@ -847,8 +903,19 @@ export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
           <div className="mt-4 border-t border-line pt-3">
             <div className="mb-2 flex items-baseline justify-between">
               <span className="font-mono text-2xs uppercase tracking-wider text-ink-3">{tr(lang, '配置倾向')}</span>
-              <span className="text-2xs text-ink-3">{tr(lang, '由参与信号方向等权推导 · 研究参考')}</span>
+              <span className="text-2xs text-ink-3">{tr(lang, '由参与信号方向等权推导（含中性） · 研究参考')}</span>
             </div>
+            {(!detailsDone || !agg.coverageOk) && (
+              <p className="mb-2 text-2xs text-warn">
+                {lang === 'en'
+                  ? detailsDone
+                    ? `Only ${agg.count}/${agg.total} signals loaded (<50%) — allocation tilts held at neutral.`
+                    : `Loading secondary signals (${agg.count}/${agg.total} ready) — allocation tilts update once loading completes.`
+                  : detailsDone
+                    ? `有效信号仅 ${agg.count}/${agg.total} 路（不足半数），配置倾向暂全部按中性处理。`
+                    : `次级信号加载中（已就绪 ${agg.count}/${agg.total} 路），全部加载完成后更新方向性配置结论。`}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               {alloc.map((a) => (
                 <div key={a.asset} className="rounded-md border border-line bg-surface-2 px-3 py-2">
@@ -987,7 +1054,7 @@ export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
       </div>
 
       <p className="text-xs leading-relaxed text-ink-3">
-        {tr(lang, '组合信号板为多模块信号等权研究工具：每个参与信号只按方向（多/空/中性）等权投票，置信度仅作展示、不作为权重（黄金定价残差、宏观体制、风险异常、宏观共识、收益率曲线、通胀锚定、跨资产相关性、信用压力、全球流动性）。所有结论均附证据链，仅供研究参考，不构成投资建议。')}
+        {tr(lang, '组合信号板为多模块等权研究工具：成功加载的模块各投一票（偏多 +1 / 偏空 -1 / 中性 0），综合分为净多票占比；中性模块计入分母，置信度仅展示、不作权重；有效模块不足半数时不给出方向性超配/低配（模块包括黄金定价残差、宏观体制、风险异常、宏观共识、收益率曲线、通胀锚定、跨资产相关性、信用压力、全球流动性）。所有结论均附证据链，仅供研究参考，不构成投资建议。')}
       </p>
     </div>
   )

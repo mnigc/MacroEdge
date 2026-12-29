@@ -6,7 +6,7 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { SignalBoardDashboard } from '../components/signals/SignalBoardDashboard'
 
 const description =
-  '宏观研究终端的决策结论层：聚合黄金价格、宏观体制、风险异常、信用利差、收益率曲线、领先指标、跨资产联动等多源信号，加权综合后给出当前资产配置倾向与依据（评分过程见宏观信号一致性页）。每日更新。'
+  '宏观研究终端的决策结论层：聚合黄金价格、宏观体制、风险异常、信用利差、收益率曲线、领先指标、跨资产联动等多源信号，按方向（含中性）等权投票后给出当前资产配置倾向与依据。每日更新。'
 
 // 站点域名从 astro.config.mjs 的 site 取（构建注入），避免硬编码两处漂移
 const siteOrigin = Astro.site?.origin ?? 'https://macroedge.soulcreator.cn'
@@ -86,7 +86,7 @@ const relatedSearches = {
   <div class="animate-enter">
     <PageHeader
       title="宏观信号板 · 资产配置综合评分"
-      subtitle="结论层 · 多源信号加权 → 配置倾向（评分过程见信号一致性页）· 研究参考"
+      subtitle="结论层 · 多路信号等权投票（含中性） → 配置倾向 · 研究参考"
     />
     <SignalBoardDashboard client:visible />
   </div>
