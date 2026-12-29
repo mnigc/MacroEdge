@@ -22,7 +22,7 @@ import {
   thresholdLine,
   valueAxis,
 } from '../lib/chartOptions'
-// 从 seriesMath 导入纯函数，避免把 lib/db（数据库驱动）打进浏览器包
+// 从 seriesMath 导入纯函数，避免把服务端数据读取层打进浏览器包
 import { lastValue, yoySeries, type Point } from '../lib/seriesMath'
 import type {
   LeadingCode,

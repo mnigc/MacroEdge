@@ -232,7 +232,7 @@ export function RegimeDetailDashboard({ lang = 'zh' }: { lang?: Lang }) {
   const segments = useMemo(() => regimeSegments(snapshots), [snapshots])
 
   const currentSeries = indexSeries.find((i) => i.symbol === chartIndex) ?? indexSeries[0] ?? null
-  // 选中指数可能无数据（数据库缺该 symbol），回退到第一个可用指数，避免切换后表格空白
+  // 选中指数可能无数据（静态数据缺该 symbol），回退到第一个可用指数，避免切换后表格空白
   const currentSummary =
     indexSummaries.find((i) => i.symbol === summaryIndex) ?? indexSummaries[0] ?? null
   const currentSummaryRows = currentSummary?.rows ?? null

@@ -1,14 +1,13 @@
 import { env } from 'cloudflare:workers'
 
 /**
- * 静态数据读取层（替代原 db.ts 的 PostgreSQL WebSocket 连接）。
+ * 静态数据读取层。
  *
  * 数据来源：sync/ 每日同步产出的 public/data/**.json，随 Workers Static Assets 一起发布。
- * 读取走 ASSETS 绑定（同 colo 本地读取，不产生数据库连接、不跨网络），
- * 本地 dev 则回退到 Vite 静态服务。
+ * 读取走 ASSETS 绑定（同 colo 本地读取，不跨网络），本地 dev 则回退到 Vite 静态服务。
  *
  * 单个部署内数据不可变，因此可用 isolate 级 Promise 缓存：
- * 并发请求共享同一次读取，且完全规避原 WebSocket 不能跨请求复用的问题。
+ * 并发请求共享同一次文件读取。
  */
 const cache = new Map<string, Promise<unknown>>()
 

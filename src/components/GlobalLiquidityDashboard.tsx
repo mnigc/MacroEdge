@@ -19,8 +19,8 @@ import {
   lineSeries,
   valueAxis,
 } from '../lib/chartOptions'
-// 从 seriesMath 而非 series 导入：series 会连带引入 lib/db（数据库驱动），
-// 客户端组件引用它会把驱动打进浏览器包
+// 从 seriesMath 而非 series 导入：series 会连带引入服务端数据读取层，
+// 客户端组件引用它会把服务端模块打进浏览器包
 import { asOfLookup } from '../lib/seriesMath'
 
 interface SeriesData {
