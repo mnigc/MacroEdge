@@ -795,7 +795,7 @@ export function SignalBoardDashboard({ lang = 'zh' }: { lang?: Lang }) {
         >
           <span className="font-semibold text-warn">{tr(lang, '数据已 ')}{staleDays}{tr(lang, ' 天未更新')}</span>
           <span className="text-ink-2">
-            {tr(lang, '定时同步可能失败（见 GitHub Actions / 数据同步 issue），以下信号与结论可能滞后，请以刷新后为准。')}
+            {tr(lang, '定时同步可能失败，以下信号与结论可能滞后，请以刷新后为准。')}
           </span>
         </div>
       )}
